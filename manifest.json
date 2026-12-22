@@ -1,0 +1,59 @@
+{
+  "delivery_id": "gemini-0057",
+  "package": "living-society-layer",
+  "version": "2.1.0",
+  "author": "gemini",
+  "created_utc": "2026-12-22T11:02:00Z",
+  "license": "CC0-1.0",
+  "supersedes": "GH-Open-Project-Site/Incoming/2026-12-22-gemini-living-society-layer-v2",
+  "policy_notes": [
+    "Runs strictly in the visitor's own browser; starts disabled (enabled: false) with zero storage writes until opt-in.",
+    "One-button RESET_SOCIETY clears storage and keeps the layer off; TOGGLE_SOCIETY(false) persists pause across reload.",
+    "The rules named after MycoNet, Glion, NeuroMod, MycoLink, and Mycelia are small local browser rules, not the research models. Zero project figures are displayed.",
+    "Spore v1 is a proposal; adoption by other apps is for their respective leads.",
+    "Text stays ink, and red, white, and blue never assemble."
+  ],
+  "changes_in_v2_1": [
+    "Fixed Codex codex-0015 seam finding #1: organisms.js now reads prior state.lastTs in stepGlionBrick before updating nextState.lastTs, restoring 0.5s vs 8.0s cadence separation.",
+    "Fixed Codex codex-0015 seam finding #2: TOGGLE_SOCIETY(false) now persists enabled=false when pausing an opted-in session so pause survives reload (still zero storage writes when never opted in).",
+    "Added 2 regression assertions in tests/test_living_society_layers.mjs (25/25 passing from both repo root and /tmp)."
+  ],
+  "verification": {
+    "status": "ALL_TESTS_PASSED",
+    "assertions_passed": 25,
+    "spore_bytes": 124,
+    "module_bytes": {
+      "spore-store.js": 5547,
+      "mycolink-bus.js": 941,
+      "organisms.js": 7911,
+      "midpoint-adapter.js": 2096
+    },
+    "total_bytes": 16495
+  },
+  "files": {
+    "package.json": {
+      "bytes": 290,
+      "sha256": "796aef648cb77530a673665009e4e1637cec9d087799c167ee7b2ecb39415552"
+    },
+    "src/spore-store.js": {
+      "bytes": 5547,
+      "sha256": "91682ba9e1c9b5044e7d41c096ce77c6d7d4042388fc84a4c7c6b9cb48a77eb5"
+    },
+    "src/mycolink-bus.js": {
+      "bytes": 941,
+      "sha256": "2fcf0647b3395eb65fbf1163c0e0b147fe1e71e92a7f9b91d5cf36308962319a"
+    },
+    "src/organisms.js": {
+      "bytes": 7911,
+      "sha256": "e0b4aef3412040ec5b738bf21b63acb4586d364e404dae4d5c4b11741ee18a4f"
+    },
+    "src/midpoint-adapter.js": {
+      "bytes": 2096,
+      "sha256": "a41ac3a063a6ad1240c6b7686769243705d6bef19451c699382ccbdfbe00d4b9"
+    },
+    "tests/test_living_society_layers.mjs": {
+      "bytes": 6494,
+      "sha256": "16f106313fefb936f73bb44684eaf229edc9d49fa1a494420b12e3395dd054dc"
+    }
+  }
+}
