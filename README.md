@@ -15,7 +15,7 @@ Five small rules, each named after a project in the portfolio:
 - **MycoNet:** which of the project's doors to highlight, without hiding or
   reordering any.
 - **Glion:** how much technical detail to show (concise, balanced or deep),
-  from the visitor's reading pace, with a manual override.
+  from the visitor's reading pace.
 - **NeuroMod:** when to go deeper into a topic, and when to suggest its
   opposite.
 - **MycoLink:** messages between the rules, and a short "Spore" code that
@@ -45,15 +45,38 @@ repository, starting with that one.
 
 ```js
 import { attachLivingSocietyToMidpoint } from "./src/midpoint-adapter.js";
-const society = attachLivingSocietyToMidpoint(document, window); // starts off
-// Only when the visitor presses the page's "Turn on" button:
-society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
-// When the visitor presses "Forget":
-society.engine.dispatch({ type: "RESET_SOCIETY" });
+import { DEFAULT_STORAGE_KEY } from "./src/spore-store.js";
+
+const society = attachLivingSocietyToMidpoint(document, window);
+// Off for a first visit; on only if this visitor turned it on before.
+let on = society.engine.getState().enabled;
+
+// Only from the visitor's own "Turn on" and "Pause" buttons, with real booleans:
+function turnOn() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); on = true; }
+function pause() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); on = false; }
+// From the visitor's "Forget" button:
+function forget() { society.engine.dispatch({ type: "RESET_SOCIETY" }); on = false; }
+
+// If another tab forgets or pauses, reload this one; otherwise its next event
+// would write its old state back.
+window.addEventListener("storage", (ev) => {
+  if (!on || (ev.key !== null && ev.key !== DEFAULT_STORAGE_KEY)) return;
+  let stillOn = false;
+  try { stillOn = JSON.parse(ev.newValue || "{}").enabled === true; } catch (_e) {}
+  if (!stillOn) location.reload();
+});
+
+// A code someone pastes can be malformed; catch it and say so.
+function importCode(raw) {
+  try { society.importSpore(raw); } catch (_e) { /* tell the visitor the code wasn't read */ }
+}
 ```
 
-The page provides the controls: a way to turn the layer on and off, a view of
-what it keeps, and one button that forgets it all.
+The page provides the controls: turning the layer on and pausing it, a view of
+what it keeps, and one button that forgets it all. Pass `enable: true` to
+`importSpore` only when the visitor has chosen to turn the layer on. The
+adapter doesn't yet handle other tabs itself; see
+[docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md).
 
 ## Checks
 

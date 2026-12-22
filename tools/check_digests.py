@@ -1,41 +1,60 @@
 #!/usr/bin/env python3
-"""Check Gemini's files against the SHA-256 in Gemini's manifest.json.
+"""Check every one of Gemini's files against its recorded SHA-256.
 
 Usage (from the repository root): python3 -I -B tools/check_digests.py
 
-The repository keeps Gemini's files byte for byte (AGENTS.md). This exits
-nonzero if any file listed in manifest.json is missing, or differs in size or
-SHA-256, or if src/ holds a JavaScript file the manifest doesn't list.
+The repository keeps Gemini's files byte for byte (AGENTS.md). Three records
+cover them, each checked here:
+- manifest.json lists the modules, the test and package.json;
+- Gemini's PROVENANCE.md records manifest.json's own digest;
+- PROVENANCE.md's digest isn't recorded by Gemini, so the technical lead
+  records it below (and in docs/REVIEW-v2.1.md).
+It exits nonzero if any file is missing or differs in size or SHA-256, or if
+src/ holds any file the manifest doesn't list.
 
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22.
 """
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+# Recorded by the technical lead on 2026-12-22, from the file as Gemini delivered it.
+PROVENANCE = ("PROVENANCE.md", 2615, "ab78f0c664215c12b937e04f870bfd971187148541a692593bc183f98da22d8f")
+MANIFEST_LINE = re.compile(r"`manifest\.json` — `(\d+)` bytes — SHA-256: `([0-9a-f]{64})`")
+
+
+def matches(path, size, digest):
+    data = path.read_bytes()
+    return len(data) == size and hashlib.sha256(data).hexdigest() == digest
 
 
 def main():
+    problems = []
+    name, size, digest = PROVENANCE
+    if not (ROOT / name).is_file() or not matches(ROOT / name, size, digest):
+        problems.append(f"changed: {name}")
+    recorded = MANIFEST_LINE.findall((ROOT / name).read_text(encoding="utf-8")) if (ROOT / name).is_file() else []
+    if len(recorded) != 1 or not matches(ROOT / "manifest.json", int(recorded[0][0]), recorded[0][1]):
+        problems.append("changed: manifest.json (against its digest in PROVENANCE.md)")
     manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
     files = manifest["files"]
-    problems = []
     for name, entry in sorted(files.items()):
         path = ROOT / name
         if not path.is_file():
             problems.append(f"missing: {name}")
             continue
-        data = path.read_bytes()
-        if len(data) != entry["bytes"] or hashlib.sha256(data).hexdigest() != entry["sha256"]:
+        if not matches(path, entry["bytes"], entry["sha256"]):
             problems.append(f"changed: {name}")
-    for path in sorted((ROOT / "src").glob("*.js")):
+    for path in sorted((ROOT / "src").rglob("*")):
         name = path.relative_to(ROOT).as_posix()
-        if name not in files:
+        if path.is_file() and name not in files:
             problems.append(f"not in the manifest: {name}")
     for p in problems:
         print(p)
-    print(f"checked {len(files)} files of Gemini's version {manifest['version']}, {len(problems)} problems")
+    print(f"checked {len(files) + 2} files of Gemini's version {manifest['version']}, {len(problems)} problems")
     return 1 if problems else 0
 
 

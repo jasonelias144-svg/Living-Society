@@ -140,27 +140,39 @@ check("after turning it off, events write nothing and it stays off on reload", (
   assert.equal(engineWith(s).getState().enabled, false);
 });
 
-// A small stand-in for the page: the three elements the adapter looks for.
+// A small stand-in for the page: the three elements the adapter looks for, and
+// three voice buttons in the voice list.
 function fakePage(storage) {
   const handlers = {};
+  const buttons = [0, 1, 2].map((i) => ({ i }));
+  buttons.forEach((b) => { b.closest = () => b; });
   const element = (id) => ({
     id, value: "50",
     addEventListener: (type, fn) => { handlers[`${id}:${type}`] = fn; },
-    querySelectorAll: () => [],
+    querySelectorAll: () => (id === "voiceList" ? buttons : []),
   });
   const els = { axisSlider: element("axisSlider"), voiceList: element("voiceList"), mycelium: element("mycelium") };
   const doc = { getElementById: (id) => els[id] || null, documentElement: { dataset: {} } };
   const win = { localStorage: storage };
-  return { doc, win, handlers };
+  return { doc, win, handlers, buttons };
 }
 
 check("attaching the adapter, and using the page while off, writes nothing", () => {
   const s = countingStorage();
-  const { doc, win, handlers } = fakePage(s);
+  const { doc, win, handlers, buttons } = fakePage(s);
   const api = attachLivingSocietyToMidpoint(doc, win);
   handlers["axisSlider:change"]();
+  handlers["voiceList:click"]({ target: buttons[1] });
   assert.equal(s.log.set, 0);
   assert.equal(api.engine.getState().enabled, false);
+  assert.equal(api.engine.getState().steps, 0);
+  // The same two handlers do learn once the visitor turns the layer on,
+  // so the check above isn't passing because they never fire.
+  api.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  handlers["voiceList:click"]({ target: buttons[1] });
+  handlers["axisSlider:change"]();
+  assert.equal(api.engine.getState().steps, 2);
+  assert.equal(api.engine.getState().lastVoice, 1);
 });
 
 check("an adapter whose storage throws still loads, off", () => {

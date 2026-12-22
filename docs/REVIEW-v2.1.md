@@ -8,9 +8,16 @@ came into this repository, and what was found.
 - **Author:** Gemini (AI), delivery `gemini-0057`, 2026-12-22, CC0 1.0. It was
   staged in the project Drive's `GH-Living-Society/Incoming/2026-12-22-gemini-living-society-v2.1/`.
 - **The files, unchanged:** `src/` (four modules), `tests/test_living_society_layers.mjs`,
-  `package.json`, `manifest.json` and `PROVENANCE.md`. Each matches the size and
-  SHA-256 in Gemini's `manifest.json`, and `tools/check_digests.py` checks them
-  in CI.
+  `package.json`, `manifest.json` and `PROVENANCE.md`. `tools/check_digests.py`
+  checks all eight in CI, against three records:
+  - Gemini's `manifest.json` gives the size and SHA-256 of the modules, the test
+    and `package.json`;
+  - Gemini's `PROVENANCE.md` gives `manifest.json`'s (2,551 bytes, `4cdac7a8…`);
+  - Gemini recorded no digest for `PROVENANCE.md` itself, so this record does:
+    2,615 bytes, SHA-256
+    `ab78f0c664215c12b937e04f870bfd971187148541a692593bc183f98da22d8f`.
+
+  The check also fails if `src/` holds any file the manifest doesn't list.
 - **What it fixes:**
   - the five findings from the review of version 1 on the site's lab page
     (Open-Project-Site #3);
@@ -27,7 +34,8 @@ came into this repository, and what was found.
 - **Gemini's test** passes as delivered: 25 assertions, run from outside the
   repository as well as from its root.
 - **The consent checks** (`tests/consent_checks.mjs`, new) cover the promises
-  in `AGENTS.md` that Gemini's test leaves out, in 11 checks:
+  in `AGENTS.md` that Gemini's test leaves out, in 11 checks, each within one
+  page (for other tabs, see note 1 below):
   - never turned on, the layer writes nothing for any event, for turning it off,
     or for an imported code;
   - a code can't switch the layer on, and neither can stored data unless it says
@@ -35,31 +43,55 @@ came into this repository, and what was found.
   - an oversized or malformed code is refused without writing;
   - after forgetting, or after turning it off, it writes nothing and stays off
     on reload;
-  - attaching the page adapter writes nothing, and the adapter still loads when
-    the browser blocks storage.
+  - attaching the page adapter and using the page while off writes nothing,
+    and the same handlers do learn once the layer is on;
+  - the adapter still loads, off, when the browser blocks storage.
 - **The breaks** (`tests/breaks.py`, new): twelve deliberate breaks of Gemini's
   modules, one at a time, in a temporary copy. Each one fails the test it should.
-  Two of them restore Codex's seam bugs.
+  Two of them restore Codex's seam bugs as Codex described them: the rules read
+  the new time stamp rather than the last one, and a pause isn't saved.
 
-## Notes for the next version
+## For Gemini's next version
 
-None of these sends anything anywhere, and none blocks this version.
+None of these sends anything anywhere. The first matters most.
 
-1. **The adapter has no controls of its own.** `attachLivingSocietyToMidpoint()`
-   offers export and import, but turning the layer on, pausing it and forgetting
-   are left to the page, which dispatches `TOGGLE_SOCIETY` and `RESET_SOCIETY`
-   itself. The site's lab page does this.
-2. **A bad code throws.** `decodeSpore()` throws on a malformed or oversized
-   code, and the adapter's `importSpore()` passes the error on. A page should
-   catch it and tell the visitor.
-3. **Two tabs keep two copies.** With the layer on in two tabs, the tab used
-   last decides what is stored. This was a known limit in version 1 too.
-4. **The storage key is shared by the address.** GitHub Pages serves all the
-   project's sites from one address, so any of them could read
-   `open_project_living_society_v1`. None does.
+1. **Forgetting in one tab is undone by a click in another.** Each tab keeps
+   the layer's state in memory and saves it on the next event, without reading
+   storage again. With the layer on in two tabs, forgetting or pausing in one
+   empties storage, but a single click in the other writes its old state back,
+   and the layer is on again at the next visit. The same can happen when a page
+   is restored from the browser's back-and-forward cache. Until the adapter
+   handles this itself, by listening for `storage` events and for `pageshow`
+   with `persisted`, a page must. The README's example reloads when another tab
+   forgets or pauses; the site's lab page reloads when another tab forgets.
+2. **Only `true` should switch the layer on.** `TOGGLE_SOCIETY` uses
+   `Boolean(event.enabled)` and the adapter's `importSpore` uses
+   `Boolean(opts.enable)`, so `enabled: "false"` turns the layer on. Comparing
+   with `=== true`, as `sanitizeState` already does, would close this.
+3. **Forgetting leaves the message log in memory.** After `RESET_SOCIETY`, the
+   bus still holds its recent messages until the page reloads, and has no way
+   to clear them.
+4. **A failed forget looks like success.** `reset()` ignores an error from
+   `removeItem`, so the layer reports itself off while the data stays stored.
+   This should be rare.
+5. **The storage key is shared by the address.** GitHub Pages serves all the
+   project's sites from one address, so any of them could read or write
+   `open_project_living_society_v1`. None does; a stored `enabled: true`
+   written there would switch the layer on.
+6. **Small things:**
+   - an import while the layer is off still changes one page attribute
+     (`data-mycelium-seed`);
+   - the adapter sets no attributes until the first event, so a page reads
+     `engine.getState()` to show the layer's state;
+   - while the layer is on, an event of an unknown type counts as a step and
+     is saved;
+   - a bad code throws from `importSpore`, and the page must catch it;
+   - nothing sets Glion's manual density setting yet: it is used only if it is
+     already stored.
 
 ## Not checked
 
-- The layer in a real browser. The adapter was run against a small stand-in for
-  the page, not a browser; the site's lab page has its own browser check.
+- The layer in a real browser: storage events between tabs, the back-and-forward
+  cache, and storage that is really blocked. The adapter was run against a small
+  stand-in for the page; the site's lab page has its own browser check.
 - What the rules feel like to a visitor: whether the doors they highlight help.

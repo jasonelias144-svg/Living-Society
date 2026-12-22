@@ -11,7 +11,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 - Where: not deployed here. The site's lab page, with version 1, is in review
   ([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
-- Version: Gemini's 2.1.0
+- Version: 2.1.0 in this repository; the lab page runs version 1
 - Last check: 2026-12-22, all checks pass (see [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md))
 
 ## Now
@@ -30,8 +30,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
 1. Once the lab page merges, move it to a copy of version 2.1 pinned to a
    commit here, checked against these digests.
 2. Review Codex's documentation for the layer.
-3. The notes in [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md), for Gemini's next
-   version.
+3. Ask Gemini for the next version to handle other tabs in the adapter itself
+   (`storage` events, and `pageshow` with `persisted`), with the other notes in
+   [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md).
 
 The five findings from version 1, all fixed in 2.1: the layer started switched
 on; resetting switched it back on; an imported code was overwritten by the
