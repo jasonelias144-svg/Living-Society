@@ -3,11 +3,18 @@
  * Usage (from the repository root): node tests/readme_tabs.mjs
  *
  * Runs the README's "How a page uses it" code block, as written, in two or
- * more simulated tabs that share one storage. Each change fires a `storage`
- * event in every other tab, as browsers do, and `location.reload()` rebuilds
- * that tab's page. Each scenario is a promise the example makes: forgetting,
- * pausing or clearing storage in one tab is never undone by another tab,
- * whether that tab is on, off or paused.
+ * more simulated tabs that share one storage. Each scenario is a promise the
+ * example makes: forgetting, pausing or clearing storage in one tab is never
+ * undone by another tab, whether that tab is on, off or paused, nor by a click
+ * while a reload is under way, nor by a page restored from the
+ * back-and-forward cache.
+ *
+ * How it differs from a browser: a `storage` event goes to every other tab
+ * (never the one that wrote, and not for a write that changes nothing, as in
+ * browsers), but it is delivered inside the writing call rather than queued.
+ * A reload finishes at once, unless a scenario holds it pending to click in
+ * the gap. Clicks pass through the page's own window listeners first, in the
+ * capture phase, as in a browser.
  *
  * Written by the second independent reviewer of Living-Society #2, Claude
  * (AI), and adopted by the technical lead, 2026-12-22.
@@ -44,10 +51,11 @@ function sharedStorage() {
   };
 }
 
-function openTab(shared, name) {
-  const tab = { name, reloads: 0 };
+function openTab(shared, name, { slow = false } = {}) {
+  const tab = { name, reloads: 0, pending: false };
   function build() {
     const listeners = [];
+    const win = { pageshow: [], click: [], change: [] };
     const handlers = {};
     const buttons = [0, 1, 2].map((i) => ({ i }));
     buttons.forEach((b) => { b.closest = () => b; });
@@ -55,13 +63,23 @@ function openTab(shared, name) {
       querySelectorAll: () => (id === "voiceList" ? buttons : []) });
     const els = { axisSlider: el("axisSlider"), voiceList: el("voiceList"), mycelium: el("mycelium") };
     const document = { getElementById: (id) => els[id] || null, documentElement: { dataset: {} } };
-    const window = { localStorage: shared.forTab(tab), addEventListener: (t, fn) => { if (t === "storage") listeners.push(fn); } };
-    const location = { reload: () => { tab.reloads += 1; build(); } };
+    const window = { localStorage: shared.forTab(tab), addEventListener: (t, fn) => {
+      if (t === "storage") listeners.push(fn); else if (win[t]) win[t].push(fn);
+    } };
+    const location = { reload: () => { tab.reloads += 1; if (slow) tab.pending = true; else build(); } };
     tab.listeners = listeners;
     tab.page = makePage(attachLivingSocietyToMidpoint, DEFAULT_STORAGE_KEY, window, document, location);
-    tab.click = (i = 1) => handlers["voiceList:click"]({ target: buttons[i] });
+    // A click goes through the window's capture listeners before it reaches the voice list.
+    tab.click = (i = 1) => {
+      let stopped = false;
+      const ev = { target: buttons[i], stopPropagation: () => { stopped = true; } };
+      for (const fn of win.click) fn(ev);
+      if (!stopped) handlers["voiceList:click"](ev);
+    };
+    tab.show = (persisted) => { for (const fn of win.pageshow) fn({ persisted }); };
     tab.storage = window.localStorage;
   }
+  tab.finishReload = () => { if (tab.pending) { tab.pending = false; build(); } };
   tab.fireStorage = (ev) => { for (const fn of tab.listeners) fn(ev); };
   build();
   shared.tabs.add(tab);
@@ -139,6 +157,43 @@ scenario("both on via an import with { enable: true } (README: 'pass enable: tru
   A.page.forget(); B.click();
   const s = sh.stored();
   return { ok: s === null, note: `B engine=${B.page.society.engine.getState().enabled}, B reloads=${B.reloads}; stored=${s ? "enabled " + s.enabled : "nothing"}` };
+});
+
+scenario("both on; A forgets; B clicks before its reload lands", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const B = openTab(sh, "B", { slow: true }); B.click();
+  A.page.forget(); B.click(); B.click(); B.finishReload(); B.click();
+  return { ok: sh.stored() === null && B.reloads === 1, note: `B reloads=${B.reloads}; stored=${JSON.stringify(sh.stored())}` };
+});
+
+scenario("both on; A pauses; B clicks before its reload lands", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const B = openTab(sh, "B", { slow: true }); B.click();
+  A.page.pause(); B.click(); B.finishReload(); B.click();
+  return { ok: sh.stored()?.enabled === false, note: `B reloads=${B.reloads}; stored enabled=${sh.stored()?.enabled}` };
+});
+
+scenario("a page restored from the back-and-forward cache reloads; a fresh page doesn't", (sh) => {
+  const A = openTab(sh, "A");
+  A.show(false);
+  const fresh = A.reloads;
+  A.show(true);
+  return { ok: fresh === 0 && A.reloads === 1, note: `fresh show reloads=${fresh}; restored show reloads=${A.reloads}` };
+});
+
+scenario("restored from the cache after a forget elsewhere; a click before its reload lands writes nothing", (sh) => {
+  const A = openTab(sh, "A", { slow: true }); A.page.turnOn(); A.click(); A.click();
+  sh.tabs.delete(A);               // A is frozen in the cache and gets no events
+  const X = openTab(sh, "X"); X.page.forget();
+  sh.tabs.add(A); A.show(true);    // restored: its reload starts
+  A.click(); A.finishReload(); A.click();
+  return { ok: sh.stored() === null, note: `A reloads=${A.reloads}; stored=${JSON.stringify(sh.stored())}` };
+});
+
+scenario("an off tab reloads when another tab turns the layer on", (sh) => {
+  const A = openTab(sh, "A");
+  const B = openTab(sh, "B"); B.page.turnOn();
+  return { ok: A.reloads === 1 && A.page.society.engine.getState().enabled === true, note: `A reloads=${A.reloads}; A on=${A.page.society.engine.getState().enabled}` };
 });
 
 console.log(fails ? `${fails} scenario(s) broken` : "all scenarios as promised");

@@ -51,26 +51,37 @@ import { DEFAULT_STORAGE_KEY } from "./src/spore-store.js";
 // (society.engine.getState().enabled says which).
 const society = attachLivingSocietyToMidpoint(document, window);
 
+// A reload takes a moment, and until the new page arrives the old one still
+// takes clicks. So while a reload is under way, pass no click or change on to
+// the layer: otherwise the old page could save the state it still holds.
+let leaving = false;
+function reload() { leaving = true; location.reload(); }
+for (const type of ["click", "change"]) {
+  window.addEventListener(type, (ev) => { if (leaving) ev.stopPropagation(); }, true);
+}
+
 // Only from the visitor's own "Turn on" and "Pause" buttons, with real booleans:
-function turnOn() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
-function pause() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
+function turnOn() { if (!leaving) society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
+function pause() { if (!leaving) society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
 // From the visitor's "Forget" button:
 function forget() { society.engine.dispatch({ type: "RESET_SOCIETY" }); }
 
 // If another tab forgets, pauses or clears storage, reload this one, whether
 // this tab is on, off or paused. Otherwise its next event, or turning it on
-// here, would write the state it still holds back into storage.
+// here, would write the state it still holds back into storage. A tab that is
+// off also reloads when another tab turns the layer on, so it shows what is kept.
 window.addEventListener("storage", (ev) => {
   if (ev.key !== null && ev.key !== DEFAULT_STORAGE_KEY) return;
   let stillOn = false;
   try { stillOn = JSON.parse(ev.newValue || "{}").enabled === true; } catch (_e) {}
-  if (!stillOn) location.reload();
+  if (!stillOn || !society.engine.getState().enabled) reload();
 });
 // The same for a page the browser restores from its back-and-forward cache.
-window.addEventListener("pageshow", (ev) => { if (ev.persisted) location.reload(); });
+window.addEventListener("pageshow", (ev) => { if (ev.persisted) reload(); });
 
 // A code someone pastes can be malformed; catch it and say so.
 function importCode(raw) {
+  if (leaving) return;
   try { society.importSpore(raw); } catch (_e) { /* tell the visitor the code wasn't read */ }
 }
 ```

@@ -66,8 +66,14 @@ None of these sends anything anywhere. The first matters most.
    back-and-forward cache. Until the adapter handles this itself, by listening
    for `storage` events and for `pageshow` with `persisted`, a page must.
    - The README's example reloads every tab, on, off or paused, when another
-     tab forgets, pauses or clears storage, and reloads a restored page.
-     `tests/readme_tabs.mjs` runs that example in eight two-tab cases.
+     tab forgets, pauses or clears storage, and reloads a restored page. While
+     a reload is under way, it passes no click or change on to the layer,
+     because until the new page arrives the old one could still save its
+     state. `tests/readme_tabs.mjs` runs that example in thirteen cases,
+     clicks during a reload and restored pages among them.
+   - One case remains that only the adapter can close: a click handled in the
+     same instant as another tab's change, before this tab hears of it. The
+     adapter reading storage again before each save would close it.
    - The site's lab page reloads when another tab forgets, and builds the layer
      only when the visitor turns it on.
 2. **Only `true` should switch the layer on.** `TOGGLE_SOCIETY` uses
@@ -99,7 +105,8 @@ None of these sends anything anywhere. The first matters most.
 
 ## Not checked
 
-- The layer in a real browser: storage events between tabs, the back-and-forward
-  cache, and storage that is really blocked. The adapter was run against a small
-  stand-in for the page; the site's lab page has its own browser check.
+- Firefox, Safari, and storage that is really blocked. The third independent
+  review ran the README's example in Chrome, and found there the gap while a
+  reload is under way, which the example now closes; the other checks use a
+  small stand-in for the page. The site's lab page has its own browser check.
 - What the rules feel like to a visitor: whether the doors they highlight help.

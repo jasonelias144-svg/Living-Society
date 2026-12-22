@@ -11,7 +11,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 - Where: not deployed here. The site's lab page, with version 1, is in review
   ([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
-- Version: 2.1.0 in this repository; the lab page runs version 1
+- Version: 2.1.0 in this repository; the lab page, in review, carries version 1
 - Last check: 2026-12-22, all checks pass (see [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md))
 
 ## Now

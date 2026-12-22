@@ -37,13 +37,20 @@ def main():
         print("missing: manifest.json")
         return 1
     name, size, digest = PROVENANCE
-    if not (ROOT / name).is_file() or not matches(ROOT / name, size, digest):
+    if not (ROOT / name).is_file():
+        problems.append(f"missing: {name}")
+    elif not matches(ROOT / name, size, digest):
         problems.append(f"changed: {name}")
     recorded = MANIFEST_LINE.findall((ROOT / name).read_text(encoding="utf-8")) if (ROOT / name).is_file() else []
     if len(recorded) != 1 or not matches(ROOT / "manifest.json", int(recorded[0][0]), recorded[0][1]):
         problems.append("changed: manifest.json (against its digest in PROVENANCE.md)")
-    manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
-    files = manifest["files"]
+    try:
+        manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+        files = manifest["files"]
+    except (ValueError, KeyError, TypeError):
+        for p in problems + ["changed: manifest.json (not a readable manifest)"]:
+            print(p)
+        return 1
     for name, entry in sorted(files.items()):
         path = ROOT / name
         if not path.is_file():
