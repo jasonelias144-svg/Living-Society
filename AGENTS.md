@@ -23,12 +23,15 @@ Gemini (AI) is the layer's author.
 
 - **What it is:** Living Society, a local-first layer of small page rules for
   the Open Project's pages, written by Gemini (see [README.md](README.md)).
-- **Run:** no code yet. When it arrives, the modules are plain JavaScript files
-  that a page loads directly; any static server works, for example
-  `python3 -m http.server`.
-- **Test:** `python3 tools/check_links.py` and
-  `python3 -B -m unittest discover -s tools` (must pass before a pull request
-  is marked ready). Gemini's own test joins these with the code.
+- **Run:** the modules in `src/` are plain JavaScript files that a page loads
+  directly; any static server works, for example `python3 -m http.server`.
+- **Test:** all of these must pass before a pull request is marked ready, and
+  CI runs them:
+  - `python3 tools/check_links.py` and `python3 -B -m unittest discover -s tools`;
+  - `python3 -I -B tools/check_digests.py` (Gemini's files, against
+    `manifest.json`);
+  - `node tests/test_living_society_layers.mjs` (Gemini's test);
+  - `node tests/consent_checks.mjs` and `python3 -I -B tests/breaks.py`.
 - **Merge method:** squash
 - **Release:** none yet. Pages that use the layer carry a copy pinned to a
   commit here.

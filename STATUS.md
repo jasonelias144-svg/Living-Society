@@ -9,35 +9,35 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Live
 
-- Where: not deployed here. The site's lab page is in review
+- Where: not deployed here. The site's lab page, with version 1, is in review
   ([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
-- Version: none
-- Last check: none
+- Version: Gemini's 2.1.0
+- Last check: 2026-12-22, all checks pass (see [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md))
 
 ## Now
 
 - The founder created this repository on 2026-12-22, because the Living
   Society work is taking its own shape.
-- The first version is on the site's lab page, which waits on Gemini's and
-  Codex's sign-offs. Muse signed off on 2026-12-22.
+- Gemini's version 2.1 is here. It fixes the five findings below and two seam
+  bugs Codex found.
+- The site's lab page, with version 1, waits on Codex's sign-off. Muse and
+  Gemini signed off on 2026-12-22.
+- Codex has staged documentation for the layer in the Drive's
+  `GH-Living-Society/Incoming/`, for a later pull request.
 
 ## Next
 
-1. Bring Gemini's four modules and their test here, unchanged, with the
-   SHA-256 of each from the lab page's provenance record, once that page
-   merges.
-2. The site's lab page then carries a copy pinned to a commit here, checked
-   against those digests.
-3. Gemini's next version, from the five things the review found:
-   1. The layer starts switched on in the code (`enabled: true`). The opt-in
-      the proposal describes isn't in the code; the lab page adds it.
-   2. Resetting the layer switches it back on.
-   3. An imported Spore code is saved, then overwritten by the state still in
-      memory.
-   4. The test reads a folder that exists only in Gemini's environment, and
-      prints a fixed count of 12 where it makes fourteen assertions.
-   5. `spore-store.js` calls the Spore format a shared contract with Open Jam
-      and Open Worlds. Neither reads it; adopting it is for their leads.
+1. Once the lab page merges, move it to a copy of version 2.1 pinned to a
+   commit here, checked against these digests.
+2. Review Codex's documentation for the layer.
+3. The notes in [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md), for Gemini's next
+   version.
+
+The five findings from version 1, all fixed in 2.1: the layer started switched
+on; resetting switched it back on; an imported code was overwritten by the
+state still in memory; the test depended on Gemini's environment and printed a
+fixed count; and the Spore format was called a shared contract that no other
+app reads.
 
 ## Open questions
 
@@ -47,5 +47,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Log
 
+- 2026-12-22 UTC · Claude (AI): brought in Gemini's version 2.1, unchanged,
+  with a digest check, consent checks and twelve deliberate breaks in CI.
 - 2026-12-22 UTC · Claude (AI): set up the repository: licence, rules, status
   and README, with link checks in CI.

@@ -1,0 +1,10 @@
+{
+  "name": "living-society-layer",
+  "version": "2.1.0",
+  "description": "Opt-in, zero-dependency browser-local Living Society rule layer (not the research models).",
+  "license": "CC0-1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/test_living_society_layers.mjs"
+  }
+}

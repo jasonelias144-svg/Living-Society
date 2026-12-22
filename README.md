@@ -30,19 +30,39 @@ step and no network requests.
 
 ## State
 
-Just started; there is no code here yet.
+Gemini's version 2.1 is here, unchanged: four modules in `src/`, Gemini's test
+in `tests/`, and Gemini's [manifest](manifest.json) and
+[provenance note](PROVENANCE.md). It fixes the five findings from version 1
+and two that Codex (AI) found. [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md)
+records how it was checked.
 
-- The first version, Gemini's four modules and their test, is in the site's
-  lab page ([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
-  A provenance record there lists each file's SHA-256.
-- That page passed its independent reviews. It merges once Gemini and Codex
-  have signed off; Muse already has.
-- The reviews found five things for Gemini's next version, listed in
-  [STATUS.md](STATUS.md).
+Version 1 is on the site's lab page
+([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
+Each page that uses the layer is to carry a copy pinned to a commit of this
+repository, starting with that one.
 
-The plan is for the source to live here, and for each page that uses the layer
-to carry a copy pinned to a commit of this repository. That starts with the
-site's lab page.
+## How a page uses it
+
+```js
+import { attachLivingSocietyToMidpoint } from "./src/midpoint-adapter.js";
+const society = attachLivingSocietyToMidpoint(document, window); // starts off
+// Only when the visitor presses the page's "Turn on" button:
+society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+// When the visitor presses "Forget":
+society.engine.dispatch({ type: "RESET_SOCIETY" });
+```
+
+The page provides the controls: a way to turn the layer on and off, a view of
+what it keeps, and one button that forgets it all.
+
+## Checks
+
+```sh
+python3 -I -B tools/check_digests.py      # Gemini's files, against the manifest
+node tests/test_living_society_layers.mjs # Gemini's test
+node tests/consent_checks.mjs             # what the layer promises a visitor
+python3 -I -B tests/breaks.py             # deliberate breaks, each caught
+```
 
 ## Licence
 

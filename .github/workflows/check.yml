@@ -14,3 +14,16 @@ jobs:
           persist-credentials: false
       - run: python3 tools/check_links.py
       - run: python3 -B -m unittest discover -s tools
+  layer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: python3 -I -B tools/check_digests.py
+      - run: node tests/test_living_society_layers.mjs
+      - run: node tests/consent_checks.mjs
+      - run: python3 -I -B tests/breaks.py
