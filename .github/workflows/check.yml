@@ -26,4 +26,5 @@ jobs:
       - run: python3 -I -B tools/check_digests.py
       - run: node tests/test_living_society_layers.mjs
       - run: node tests/consent_checks.mjs
+      - run: node tests/readme_tabs.mjs
       - run: python3 -I -B tests/breaks.py

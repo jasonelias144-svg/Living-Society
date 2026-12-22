@@ -36,7 +36,7 @@ in `tests/`, and Gemini's [manifest](manifest.json) and
 and two that Codex (AI) found. [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md)
 records how it was checked.
 
-Version 1 is on the site's lab page
+Version 1 is on the site's lab page, in review
 ([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
 Each page that uses the layer is to carry a copy pinned to a commit of this
 repository, starting with that one.
@@ -47,24 +47,27 @@ repository, starting with that one.
 import { attachLivingSocietyToMidpoint } from "./src/midpoint-adapter.js";
 import { DEFAULT_STORAGE_KEY } from "./src/spore-store.js";
 
+// Off for a first visit; on only if this visitor turned it on before
+// (society.engine.getState().enabled says which).
 const society = attachLivingSocietyToMidpoint(document, window);
-// Off for a first visit; on only if this visitor turned it on before.
-let on = society.engine.getState().enabled;
 
 // Only from the visitor's own "Turn on" and "Pause" buttons, with real booleans:
-function turnOn() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); on = true; }
-function pause() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); on = false; }
+function turnOn() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
+function pause() { society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
 // From the visitor's "Forget" button:
-function forget() { society.engine.dispatch({ type: "RESET_SOCIETY" }); on = false; }
+function forget() { society.engine.dispatch({ type: "RESET_SOCIETY" }); }
 
-// If another tab forgets or pauses, reload this one; otherwise its next event
-// would write its old state back.
+// If another tab forgets, pauses or clears storage, reload this one, whether
+// this tab is on, off or paused. Otherwise its next event, or turning it on
+// here, would write the state it still holds back into storage.
 window.addEventListener("storage", (ev) => {
-  if (!on || (ev.key !== null && ev.key !== DEFAULT_STORAGE_KEY)) return;
+  if (ev.key !== null && ev.key !== DEFAULT_STORAGE_KEY) return;
   let stillOn = false;
   try { stillOn = JSON.parse(ev.newValue || "{}").enabled === true; } catch (_e) {}
   if (!stillOn) location.reload();
 });
+// The same for a page the browser restores from its back-and-forward cache.
+window.addEventListener("pageshow", (ev) => { if (ev.persisted) location.reload(); });
 
 // A code someone pastes can be malformed; catch it and say so.
 function importCode(raw) {
@@ -75,8 +78,8 @@ function importCode(raw) {
 The page provides the controls: turning the layer on and pausing it, a view of
 what it keeps, and one button that forgets it all. Pass `enable: true` to
 `importSpore` only when the visitor has chosen to turn the layer on. The
-adapter doesn't yet handle other tabs itself; see
-[docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md).
+adapter doesn't yet handle other tabs or the back-and-forward cache itself;
+see [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md).
 
 ## Checks
 
@@ -84,6 +87,7 @@ adapter doesn't yet handle other tabs itself; see
 python3 -I -B tools/check_digests.py      # Gemini's files, against the manifest
 node tests/test_living_society_layers.mjs # Gemini's test
 node tests/consent_checks.mjs             # what the layer promises a visitor
+node tests/readme_tabs.mjs                # the example above, in two tabs
 python3 -I -B tests/breaks.py             # deliberate breaks, each caught
 ```
 

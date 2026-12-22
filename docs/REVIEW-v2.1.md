@@ -55,18 +55,25 @@ came into this repository, and what was found.
 
 None of these sends anything anywhere. The first matters most.
 
-1. **Forgetting in one tab is undone by a click in another.** Each tab keeps
-   the layer's state in memory and saves it on the next event, without reading
-   storage again. With the layer on in two tabs, forgetting or pausing in one
-   empties storage, but a single click in the other writes its old state back,
-   and the layer is on again at the next visit. The same can happen when a page
-   is restored from the browser's back-and-forward cache. Until the adapter
-   handles this itself, by listening for `storage` events and for `pageshow`
-   with `persisted`, a page must. The README's example reloads when another tab
-   forgets or pauses; the site's lab page reloads when another tab forgets.
+1. **Forgetting or pausing in one tab can be undone from another.** Each tab
+   keeps the layer's state in memory, and saves it without reading storage
+   again. Say the visitor forgets in one tab, which empties storage, or pauses
+   there, which stores the state with the layer off. Then another open tab
+   writes its old state back:
+   - with one event, if that tab is on;
+   - or when the visitor turns the layer on there, if it was off or paused.
+   The same can happen when a page is restored from the browser's
+   back-and-forward cache. Until the adapter handles this itself, by listening
+   for `storage` events and for `pageshow` with `persisted`, a page must.
+   - The README's example reloads every tab, on, off or paused, when another
+     tab forgets, pauses or clears storage, and reloads a restored page.
+     `tests/readme_tabs.mjs` runs that example in eight two-tab cases.
+   - The site's lab page reloads when another tab forgets, and builds the layer
+     only when the visitor turns it on.
 2. **Only `true` should switch the layer on.** `TOGGLE_SOCIETY` uses
    `Boolean(event.enabled)` and the adapter's `importSpore` uses
-   `Boolean(opts.enable)`, so `enabled: "false"` turns the layer on. Comparing
+   `Boolean(opts.enable)`. So `TOGGLE_SOCIETY` with `enabled: "false"`, or
+   `importSpore(code, { enable: "false" })`, turns the layer on. Comparing
    with `=== true`, as `sanitizeState` already does, would close this.
 3. **Forgetting leaves the message log in memory.** After `RESET_SOCIETY`, the
    bus still holds its recent messages until the page reloads, and has no way
@@ -79,10 +86,11 @@ None of these sends anything anywhere. The first matters most.
    `open_project_living_society_v1`. None does; a stored `enabled: true`
    written there would switch the layer on.
 6. **Small things:**
-   - an import while the layer is off still changes one page attribute
-     (`data-mycelium-seed`);
-   - the adapter sets no attributes until the first event, so a page reads
-     `engine.getState()` to show the layer's state;
+   - an import while the layer is off sets the page's four `data-` attributes,
+     and one of them, `data-mycelium-seed`, carries the imported code's state;
+   - the adapter sets no attributes when it attaches, only when the layer's
+     state changes (a toggle, forget, import, or event while on), so a page
+     reads `engine.getState()` to show the layer's state;
    - while the layer is on, an event of an unknown type counts as a step and
      is saved;
    - a bad code throws from `importSpore`, and the page must catch it;

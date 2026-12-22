@@ -33,6 +33,9 @@ def matches(path, size, digest):
 
 def main():
     problems = []
+    if not (ROOT / "manifest.json").is_file():
+        print("missing: manifest.json")
+        return 1
     name, size, digest = PROVENANCE
     if not (ROOT / name).is_file() or not matches(ROOT / name, size, digest):
         problems.append(f"changed: {name}")

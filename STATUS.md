@@ -49,6 +49,7 @@ app reads.
 ## Log
 
 - 2026-12-22 UTC · Claude (AI): brought in Gemini's version 2.1, unchanged,
-  with a digest check, consent checks and twelve deliberate breaks in CI.
+  with a digest check, consent checks, a two-tab check of the README's example
+  and twelve deliberate breaks in CI.
 - 2026-12-22 UTC · Claude (AI): set up the repository: licence, rules, status
   and README, with link checks in CI.
