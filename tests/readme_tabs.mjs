@@ -19,7 +19,8 @@
  * for the capture phase, then to the control's own handler, then to window
  * listeners for the bubble phase. stopPropagation ends it after the current
  * phase's window listeners, as in a browser. A submit that no handler
- * cancels with preventDefault counts as sent: in a browser the import code
+ * cancels with preventDefault counts as sent, and so does a click on an
+ * import form's button that nothing cancels: in a browser the import code
  * would leave in the request. There is no real document, keyboard or focus:
  * pressing a button with the keyboard fires click in a browser, and other
  * input is covered by the example's own checks in turnOn, pause and
@@ -72,6 +73,7 @@ function openTab(shared, name, { slow = false, wrapped = false } = {}) {
     buttons.forEach((b) => { b.closest = (sel) => (sel === "button.voice" ? b : sel === "[data-forget]" && wrapped ? wrapper : null); });
     const forgetButton = {}; forgetButton.closest = (sel) => (["button[data-forget]", "[data-forget]"].includes(sel) ? forgetButton : null);
     const form = { closest: () => null };
+    const importButton = { closest: () => null };
     const el = (id) => ({ id, value: "50", closest: () => null, addEventListener: (t, fn) => { handlers[`${id}:${t}`] = fn; },
       querySelectorAll: () => (id === "voiceList" ? buttons : []) });
     const els = { axisSlider: el("axisSlider"), voiceList: el("voiceList"), mycelium: el("mycelium") };
@@ -91,13 +93,15 @@ function openTab(shared, name, { slow = false, wrapped = false } = {}) {
       for (const l of win) if (l.type === type && l.capture) l.fn(ev);
       if (!stopped) handler(ev);
       if (!stopped) for (const l of win) if (l.type === type && !l.capture) l.fn(ev);
-      if (type === "submit" && !ev.defaultPrevented) tab.sent += 1;
+      if ((type === "submit" || target === importButton) && !ev.defaultPrevented) tab.sent += 1;
     };
     tab.click = (i = 1) => send("click", buttons[i], handlers["voiceList:click"]);
     tab.clickForget = () => send("click", forgetButton, () => tab.page.forget());
     tab.slide = (v) => { els.axisSlider.value = String(v); send("change", els.axisSlider, handlers["axisSlider:change"]); };
     // The page's own submit handler, as the README says: cancel, then import.
     tab.submitImport = (code, enable) => send("submit", form, (ev) => { ev.preventDefault(); tab.page.importCode(code, enable); });
+    // A page that cancels in its Import button's click handler instead.
+    tab.clickImport = (code, enable) => send("click", importButton, (ev) => { ev.preventDefault(); tab.page.importCode(code, enable); });
     tab.show = (persisted) => { for (const l of win) if (l.type === "pageshow") l.fn({ persisted }); };
     tab.storage = window.localStorage;
   }
@@ -272,6 +276,23 @@ scenario("an off tab imports a code without choosing to turn the layer on; it st
   const A = openTab(sh, "A"); A.submitImport(code, false);
   return { ok: sh.stored() === null && A.page.society.engine.getState().enabled === false && A.sent === 0,
     note: `A on=${A.page.society.engine.getState().enabled}; stored=${JSON.stringify(sh.stored())}; submits sent=${A.sent}` };
+});
+
+scenario("both on; A pauses; B's Import button, cancelled in its click handler, is clicked before its reload lands; nothing is sent", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const code = A.page.society.exportSpore();
+  const B = openTab(sh, "B", { slow: true });
+  A.page.pause(); B.clickImport(code, true); B.finishReload();
+  return { ok: sh.stored()?.enabled === false && B.sent === 0, note: `stored enabled=${sh.stored()?.enabled}; sent=${B.sent}` };
+});
+
+scenario("an off tab calls importCode(code) without saying whether to turn on; it stays off", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click();
+  const code = Z.page.society.exportSpore();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.importCode(code);
+  return { ok: sh.stored() === null && A.page.society.engine.getState().enabled === false,
+    note: `A on=${A.page.society.engine.getState().enabled}; stored=${JSON.stringify(sh.stored())}` };
 });
 
 console.log(fails ? `${fails} scenario(s) broken` : "all scenarios as promised");

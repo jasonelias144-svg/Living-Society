@@ -53,16 +53,18 @@ const society = attachLivingSocietyToMidpoint(document, window);
 
 // A reload takes a moment, and until the new page arrives the old one still
 // takes input. So while a reload is under way, pass none on to the layer:
-// otherwise the old page could save the state it still holds. A click on the
-// Forget button (<button data-forget>) still gets through. Form submits are
-// left alone, so the page's own handler still cancels them (see importCode).
+// otherwise the old page could save the state it still holds. A stopped click
+// also has its default action cancelled, so a button can't submit a form with
+// no handler left to cancel it. A click on the Forget button
+// (<button data-forget>) still gets through. Form submits are left alone, so
+// the page's own handler still cancels them (see importCode).
 let leaving = false;
 function reload() { leaving = true; location.reload(); }
 for (const type of ["click", "change", "input"]) {
   window.addEventListener(type, (ev) => {
     const forgetting = type === "click" && ev.target && ev.target.closest &&
       ev.target.closest("button[data-forget]");
-    if (leaving && !forgetting) ev.stopPropagation();
+    if (leaving && !forgetting) { ev.stopPropagation(); if (type === "click") ev.preventDefault(); }
   }, true);
 }
 
@@ -87,9 +89,9 @@ window.addEventListener("pageshow", (ev) => { if (ev.persisted) reload(); });
 
 // A code someone pastes can be malformed; catch it and say so. Pass
 // enable = true only when the visitor has chosen to turn the layer on with it.
-// An import form's submit handler calls ev.preventDefault() first, so the
-// code never leaves the browser, then importCode, which does nothing during
-// a reload.
+// An import form's handler, on its submit or on its button's click, calls
+// ev.preventDefault() first, so the code never leaves the browser, then
+// importCode, which does nothing during a reload.
 function importCode(raw, enable = false) {
   if (leaving) return;
   try { society.importSpore(raw, { enable }); } catch (_e) { /* tell the visitor the code wasn't read */ }

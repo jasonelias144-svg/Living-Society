@@ -69,11 +69,14 @@ None of these sends anything anywhere. The first matters most.
      tab forgets, pauses or clears storage, and reloads a restored page. While
      a reload is under way, it passes no input on to the layer except the
      Forget button, because until the new page arrives the old one could still
-     save its state. Form submits are left to the page's own handler, which
-     cancels them, so an import code never leaves the browser.
-     `tests/readme_tabs.mjs` runs that example in twenty cases, clicks,
-     slider changes, an import and Forget during a reload, and restored pages
-     among them, and counts any submit left uncancelled as sent.
+     save its state. A click it stops also has its default action cancelled,
+     and form submits are left to the page's own handler, which cancels them,
+     so an import code never leaves the browser. `tests/readme_tabs.mjs` runs
+     that example in twenty-two cases, clicks, slider changes, imports and
+     Forget during a reload, and restored pages among them, and counts any
+     submit left uncancelled as sent. The fourth, fifth and sixth reviews,
+     and the lead after them, ran it in Chromium with a server that logs
+     every request.
    - One case remains: input handled within a few milliseconds of another
      tab's change, before this tab hears of it. The fourth independent review
      measured the gap in Chromium at 2–30 ms. The adapter reading storage
