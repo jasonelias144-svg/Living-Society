@@ -51,7 +51,7 @@ def main():
         manifest = json.loads((ROOT / "manifest.json").read_bytes().decode("utf-8"))
         files = manifest["files"]
         version = manifest["version"]
-        if not isinstance(files, dict) or not all(
+        if not isinstance(version, str) or not isinstance(files, dict) or not all(
                 isinstance(e, dict) and isinstance(e.get("bytes"), int) and isinstance(e.get("sha256"), str)
                 for e in files.values()):
             raise TypeError("files")

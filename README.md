@@ -53,13 +53,15 @@ const society = attachLivingSocietyToMidpoint(document, window);
 
 // A reload takes a moment, and until the new page arrives the old one still
 // takes input. So while a reload is under way, pass none on to the layer:
-// otherwise the old page could save the state it still holds. The Forget
-// button, marked data-forget, still works.
+// otherwise the old page could save the state it still holds. A click on the
+// Forget button (<button data-forget>) still gets through. Form submits are
+// left alone, so the page's own handler still cancels them (see importCode).
 let leaving = false;
 function reload() { leaving = true; location.reload(); }
-for (const type of ["click", "change", "input", "submit"]) {
+for (const type of ["click", "change", "input"]) {
   window.addEventListener(type, (ev) => {
-    const forgetting = ev.target && ev.target.closest && ev.target.closest("[data-forget]");
+    const forgetting = type === "click" && ev.target && ev.target.closest &&
+      ev.target.closest("button[data-forget]");
     if (leaving && !forgetting) ev.stopPropagation();
   }, true);
 }
@@ -85,6 +87,9 @@ window.addEventListener("pageshow", (ev) => { if (ev.persisted) reload(); });
 
 // A code someone pastes can be malformed; catch it and say so. Pass
 // enable = true only when the visitor has chosen to turn the layer on with it.
+// An import form's submit handler calls ev.preventDefault() first, so the
+// code never leaves the browser, then importCode, which does nothing during
+// a reload.
 function importCode(raw, enable = false) {
   if (leaving) return;
   try { society.importSpore(raw, { enable }); } catch (_e) { /* tell the visitor the code wasn't read */ }
@@ -92,7 +97,8 @@ function importCode(raw, enable = false) {
 ```
 
 The page provides the controls: turning the layer on and pausing it, a view of
-what it keeps, and one button that forgets it all, marked `data-forget`. The
+what it keeps, and one button that forgets it all: mark that button itself
+`data-forget`, never an element around other controls. The
 example's `turnOn`, `pause` and `importCode` also do nothing during a reload,
 for input the guard doesn't cover, such as a keyboard shortcut. The
 adapter doesn't yet handle other tabs or the back-and-forward cache itself;
