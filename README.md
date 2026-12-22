@@ -52,18 +52,22 @@ import { DEFAULT_STORAGE_KEY } from "./src/spore-store.js";
 const society = attachLivingSocietyToMidpoint(document, window);
 
 // A reload takes a moment, and until the new page arrives the old one still
-// takes clicks. So while a reload is under way, pass no click or change on to
-// the layer: otherwise the old page could save the state it still holds.
+// takes input. So while a reload is under way, pass none on to the layer:
+// otherwise the old page could save the state it still holds. The Forget
+// button, marked data-forget, still works.
 let leaving = false;
 function reload() { leaving = true; location.reload(); }
-for (const type of ["click", "change"]) {
-  window.addEventListener(type, (ev) => { if (leaving) ev.stopPropagation(); }, true);
+for (const type of ["click", "change", "input", "submit"]) {
+  window.addEventListener(type, (ev) => {
+    const forgetting = ev.target && ev.target.closest && ev.target.closest("[data-forget]");
+    if (leaving && !forgetting) ev.stopPropagation();
+  }, true);
 }
 
 // Only from the visitor's own "Turn on" and "Pause" buttons, with real booleans:
 function turnOn() { if (!leaving) society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
 function pause() { if (!leaving) society.engine.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
-// From the visitor's "Forget" button:
+// From the visitor's "Forget" button, even during a reload:
 function forget() { society.engine.dispatch({ type: "RESET_SOCIETY" }); }
 
 // If another tab forgets, pauses or clears storage, reload this one, whether
@@ -79,16 +83,18 @@ window.addEventListener("storage", (ev) => {
 // The same for a page the browser restores from its back-and-forward cache.
 window.addEventListener("pageshow", (ev) => { if (ev.persisted) reload(); });
 
-// A code someone pastes can be malformed; catch it and say so.
-function importCode(raw) {
+// A code someone pastes can be malformed; catch it and say so. Pass
+// enable = true only when the visitor has chosen to turn the layer on with it.
+function importCode(raw, enable = false) {
   if (leaving) return;
-  try { society.importSpore(raw); } catch (_e) { /* tell the visitor the code wasn't read */ }
+  try { society.importSpore(raw, { enable }); } catch (_e) { /* tell the visitor the code wasn't read */ }
 }
 ```
 
 The page provides the controls: turning the layer on and pausing it, a view of
-what it keeps, and one button that forgets it all. Pass `enable: true` to
-`importSpore` only when the visitor has chosen to turn the layer on. The
+what it keeps, and one button that forgets it all, marked `data-forget`. The
+example's `turnOn`, `pause` and `importCode` also do nothing during a reload,
+for input the guard doesn't cover, such as a keyboard shortcut. The
 adapter doesn't yet handle other tabs or the back-and-forward cache itself;
 see [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md).
 

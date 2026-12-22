@@ -5,16 +5,22 @@
  * Runs the README's "How a page uses it" code block, as written, in two or
  * more simulated tabs that share one storage. Each scenario is a promise the
  * example makes: forgetting, pausing or clearing storage in one tab is never
- * undone by another tab, whether that tab is on, off or paused, nor by a click
+ * undone by another tab, whether that tab is on, off or paused, nor by input
  * while a reload is under way, nor by a page restored from the
- * back-and-forward cache.
+ * back-and-forward cache; and Forget works even during a reload.
  *
  * How it differs from a browser: a `storage` event goes to every other tab
  * (never the one that wrote, and not for a write that changes nothing, as in
- * browsers), but it is delivered inside the writing call rather than queued.
- * A reload finishes at once, unless a scenario holds it pending to click in
- * the gap. Clicks pass through the page's own window listeners first, in the
- * capture phase, as in a browser.
+ * browsers), but it is delivered inside the writing call rather than queued,
+ * so input in the few milliseconds before a real event arrives isn't tested.
+ * A reload finishes at once, unless a scenario holds it pending to act in
+ * the gap. Input is a click on a voice or on Forget, a slider change, or an
+ * import form's submit; each goes to the page's window listeners registered
+ * for the capture phase, then to the control's own handler, then to window
+ * listeners for the bubble phase, and stopPropagation ends it. There is no
+ * real document, keyboard or focus: pressing a button with the keyboard
+ * fires click in a browser, and other input is covered by the example's own
+ * checks in turnOn, pause and importCode, which one scenario calls directly.
  *
  * Written by the second independent reviewer of Living-Society #2, Claude
  * (AI), and adopted by the technical lead, 2026-12-22.
@@ -55,28 +61,36 @@ function openTab(shared, name, { slow = false } = {}) {
   const tab = { name, reloads: 0, pending: false };
   function build() {
     const listeners = [];
-    const win = { pageshow: [], click: [], change: [] };
+    const win = [];                       // { type, fn, capture } for the window
     const handlers = {};
     const buttons = [0, 1, 2].map((i) => ({ i }));
-    buttons.forEach((b) => { b.closest = () => b; });
-    const el = (id) => ({ id, value: "50", addEventListener: (t, fn) => { handlers[`${id}:${t}`] = fn; },
+    buttons.forEach((b) => { b.closest = (sel) => (sel === "button.voice" ? b : null); });
+    const forgetButton = {}; forgetButton.closest = (sel) => (sel === "[data-forget]" ? forgetButton : null);
+    const form = { closest: () => null };
+    const el = (id) => ({ id, value: "50", closest: () => null, addEventListener: (t, fn) => { handlers[`${id}:${t}`] = fn; },
       querySelectorAll: () => (id === "voiceList" ? buttons : []) });
     const els = { axisSlider: el("axisSlider"), voiceList: el("voiceList"), mycelium: el("mycelium") };
     const document = { getElementById: (id) => els[id] || null, documentElement: { dataset: {} } };
-    const window = { localStorage: shared.forTab(tab), addEventListener: (t, fn) => {
-      if (t === "storage") listeners.push(fn); else if (win[t]) win[t].push(fn);
+    const window = { localStorage: shared.forTab(tab), addEventListener: (type, fn, opts) => {
+      const capture = opts === true || Boolean(opts && opts.capture);
+      if (type === "storage") listeners.push(fn); else win.push({ type, fn, capture });
     } };
     const location = { reload: () => { tab.reloads += 1; if (slow) tab.pending = true; else build(); } };
     tab.listeners = listeners;
     tab.page = makePage(attachLivingSocietyToMidpoint, DEFAULT_STORAGE_KEY, window, document, location);
-    // A click goes through the window's capture listeners before it reaches the voice list.
-    tab.click = (i = 1) => {
+    // Capture-phase window listeners, then the control's own handler, then bubble-phase ones.
+    const send = (type, target, handler) => {
       let stopped = false;
-      const ev = { target: buttons[i], stopPropagation: () => { stopped = true; } };
-      for (const fn of win.click) fn(ev);
-      if (!stopped) handlers["voiceList:click"](ev);
+      const ev = { type, target, stopPropagation: () => { stopped = true; } };
+      for (const l of win) if (!stopped && l.type === type && l.capture) l.fn(ev);
+      if (!stopped) handler(ev);
+      for (const l of win) if (!stopped && l.type === type && !l.capture) l.fn(ev);
     };
-    tab.show = (persisted) => { for (const fn of win.pageshow) fn({ persisted }); };
+    tab.click = (i = 1) => send("click", buttons[i], handlers["voiceList:click"]);
+    tab.clickForget = () => send("click", forgetButton, () => tab.page.forget());
+    tab.slide = (v) => { els.axisSlider.value = String(v); send("change", els.axisSlider, handlers["axisSlider:change"]); };
+    tab.submitImport = (code, enable) => send("submit", form, () => tab.page.importCode(code, enable));
+    tab.show = (persisted) => { for (const l of win) if (l.type === "pageshow") l.fn({ persisted }); };
     tab.storage = window.localStorage;
   }
   tab.finishReload = () => { if (tab.pending) { tab.pending = false; build(); } };
@@ -194,6 +208,46 @@ scenario("an off tab reloads when another tab turns the layer on", (sh) => {
   const A = openTab(sh, "A");
   const B = openTab(sh, "B"); B.page.turnOn();
   return { ok: A.reloads === 1 && A.page.society.engine.getState().enabled === true, note: `A reloads=${A.reloads}; A on=${A.page.society.engine.getState().enabled}` };
+});
+
+scenario("both on; A forgets; B's slider moves before its reload lands", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const B = openTab(sh, "B", { slow: true }); B.click();
+  A.page.forget(); B.slide(80); B.finishReload();
+  return { ok: sh.stored() === null && B.reloads === 1, note: `B reloads=${B.reloads}; stored=${JSON.stringify(sh.stored())}` };
+});
+
+scenario("both on; A pauses; B submits an import that turns it on before its reload lands", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const code = A.page.society.exportSpore();
+  const B = openTab(sh, "B", { slow: true });
+  A.page.pause(); B.submitImport(code, true); B.finishReload();
+  return { ok: sh.stored()?.enabled === false, note: `B reloads=${B.reloads}; stored enabled=${sh.stored()?.enabled}` };
+});
+
+scenario("both on; A forgets; during B's reload, importCode, turnOn and pause are called directly (as from a shortcut)", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const code = A.page.society.exportSpore();
+  const B = openTab(sh, "B", { slow: true }); B.click();
+  A.page.forget(); B.page.importCode(code, true); B.page.turnOn(); B.page.pause(); B.finishReload();
+  return { ok: sh.stored() === null, note: `B reloads=${B.reloads}; stored=${JSON.stringify(sh.stored())}` };
+});
+
+scenario("both off; A turns on; Forget, clicked in B while its reload is under way, still forgets", (sh) => {
+  const A = openTab(sh, "A");
+  const B = openTab(sh, "B", { slow: true });
+  A.page.turnOn(); A.click(); const pending = B.pending;
+  B.clickForget(); B.finishReload();
+  return { ok: pending && sh.stored() === null && B.page.society.engine.getState().enabled === false,
+    note: `B reload pending=${pending}; stored=${JSON.stringify(sh.stored())}; B on=${B.page.society.engine.getState().enabled}` };
+});
+
+scenario("both on; A pauses; Forget, clicked in B while its reload is under way, still forgets", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const B = openTab(sh, "B", { slow: true });
+  A.page.pause(); const pending = B.pending;
+  B.clickForget(); B.finishReload();
+  return { ok: pending && sh.stored() === null, note: `B reload pending=${pending}; stored=${JSON.stringify(sh.stored())}` };
 });
 
 console.log(fails ? `${fails} scenario(s) broken` : "all scenarios as promised");

@@ -39,14 +39,22 @@ def main():
     name, size, digest = PROVENANCE
     if not (ROOT / name).is_file():
         problems.append(f"missing: {name}")
-    elif not matches(ROOT / name, size, digest):
-        problems.append(f"changed: {name}")
-    recorded = MANIFEST_LINE.findall((ROOT / name).read_text(encoding="utf-8")) if (ROOT / name).is_file() else []
-    if len(recorded) != 1 or not matches(ROOT / "manifest.json", int(recorded[0][0]), recorded[0][1]):
-        problems.append("changed: manifest.json (against its digest in PROVENANCE.md)")
+        problems.append("not checked: manifest.json against PROVENANCE.md, which is missing")
+    else:
+        if not matches(ROOT / name, size, digest):
+            problems.append(f"changed: {name}")
+        text = (ROOT / name).read_bytes().decode("utf-8", errors="replace")
+        recorded = MANIFEST_LINE.findall(text)
+        if len(recorded) != 1 or not matches(ROOT / "manifest.json", int(recorded[0][0]), recorded[0][1]):
+            problems.append("changed: manifest.json (against its digest in PROVENANCE.md)")
     try:
-        manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
+        manifest = json.loads((ROOT / "manifest.json").read_bytes().decode("utf-8"))
         files = manifest["files"]
+        version = manifest["version"]
+        if not isinstance(files, dict) or not all(
+                isinstance(e, dict) and isinstance(e.get("bytes"), int) and isinstance(e.get("sha256"), str)
+                for e in files.values()):
+            raise TypeError("files")
     except (ValueError, KeyError, TypeError):
         for p in problems + ["changed: manifest.json (not a readable manifest)"]:
             print(p)
@@ -64,7 +72,7 @@ def main():
             problems.append(f"not in the manifest: {name}")
     for p in problems:
         print(p)
-    print(f"checked {len(files) + 2} files of Gemini's version {manifest['version']}, {len(problems)} problems")
+    print(f"checked {len(files) + 2} files of Gemini's version {version}, {len(problems)} problems")
     return 1 if problems else 0
 
 

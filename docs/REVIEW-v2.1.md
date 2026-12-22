@@ -67,13 +67,18 @@ None of these sends anything anywhere. The first matters most.
    for `storage` events and for `pageshow` with `persisted`, a page must.
    - The README's example reloads every tab, on, off or paused, when another
      tab forgets, pauses or clears storage, and reloads a restored page. While
-     a reload is under way, it passes no click or change on to the layer,
-     because until the new page arrives the old one could still save its
-     state. `tests/readme_tabs.mjs` runs that example in thirteen cases,
-     clicks during a reload and restored pages among them.
-   - One case remains that only the adapter can close: a click handled in the
-     same instant as another tab's change, before this tab hears of it. The
-     adapter reading storage again before each save would close it.
+     a reload is under way, it passes no input on to the layer except the
+     Forget button, because until the new page arrives the old one could still
+     save its state. `tests/readme_tabs.mjs` runs that example in eighteen
+     cases, clicks, slider changes, an import and Forget during a reload, and
+     restored pages among them.
+   - One case remains: input handled within a few milliseconds of another
+     tab's change, before this tab hears of it. The fourth independent review
+     measured the gap in Chromium at 2–30 ms. The adapter reading storage
+     again before each save would narrow it; with `localStorage` alone,
+     neither the page nor the adapter can close it fully, since it gives no
+     locking between tabs. A single visitor is unlikely to act in two tabs
+     that close together.
    - The site's lab page reloads when another tab forgets, and builds the layer
      only when the visitor turns it on.
 2. **Only `true` should switch the layer on.** `TOGGLE_SOCIETY` uses
