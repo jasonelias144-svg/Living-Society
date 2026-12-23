@@ -72,7 +72,7 @@ and 6):
 - **`tests/readme_tabs.mjs`, rewritten.** The adapter now keeps tabs in step
   itself, so the README's example no longer reloads pages or filters input,
   and its old checks of reloads no longer applied. The new version runs the
-  example, as written, in 31 cases:
+  example, as written, in 35 cases:
   - forget, pause or cleared storage in one tab, and input in another;
   - the same with that tab's `storage` events held back, for a click, a pause,
     an import, a slider change or Turn on before they arrive, including a
@@ -83,6 +83,10 @@ and 6):
     beginning, every value checked, after a forget;
   - a paused tab that imports a code and then turns on resuming from what is
     stored;
+  - the example's own mark for an import held only in its tab: set while the
+    layer stays off, not for an import that turns it on or one made while on,
+    unchanged by a malformed code, and cleared by the next change, including
+    one from another tab;
   - an off tab picking the layer up when another turns it on;
   - a page restored from the back-and-forward cache after a forget elsewhere;
   - input ignored once a page starts to unload, Forget still working, and a
@@ -90,13 +94,14 @@ and 6):
   - imports that never leave the browser, and that stay off, or paused, unless
     the visitor chose to turn the layer on;
   - and that the example never reloads a page.
-- **`tests/breaks.py`:** 32 deliberate breaks, each caught by the test meant
-  to catch it. Twenty-one are new: at least one for each of the five fixes
+- **`tests/breaks.py`:** 35 deliberate breaks, each caught by the test meant
+  to catch it. Twenty-four are new: at least one for each of the five fixes
   above; others for the adapter's handling of other tabs, of cleared storage
   and of restored pages, and for its strict `enable === true`; for an import
   switching a paused layer on, or counting the layer as on when storage
   can't be read; for an event, a pause or a Turn on working from the state in
-  memory; and two in the README itself (its `pause` and
+  memory; three in the README's tracking of held imports; and two more in the
+  README (its `pause` and
   `turnOn` sending to `society.engine.dispatch`, past the unload gate). Six
   are rewritten for 2.3's code and five are unchanged. One was dropped:
   "turning it off always writes" targeted a line 2.3 no longer has, and the
@@ -140,10 +145,12 @@ None blocks this version.
    in this tab; the page has to remember that it imported a code. A signal
    from the layer would help. Until a version solves this, a page should show
    an import made while off as not kept; the README's example now does,
-   tracking it itself. One exception: when the browser won't let the layer
-   read storage at all, Turn on keeps the import instead of starting from the
-   beginning. It keeps only what the visitor imported, after they turned the
-   layer on.
+   tracking it itself. One exception: when what is stored can't be read (for
+   example, it is damaged), Turn on keeps the import instead of starting from
+   the beginning, and Pause leaves it held. It keeps only what the visitor
+   imported, after they turned the layer on. When the browser blocks storage
+   outright, the layer keeps its state in memory, and Turn on drops the
+   import as usual.
 2. **When storage can be read but refuses writes** (for example when its quota
    is full), the layer switches itself off at the first event after Turn on:
    the save fails, so the next event finds nothing stored and takes it as a

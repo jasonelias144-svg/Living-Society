@@ -65,15 +65,17 @@ const society = attachLivingSocietyToMidpoint(document, window);
 // whether it is learning. A code imported while the layer is off is held in
 // this tab only, not kept, until something replaces it: a change another tab
 // makes to what is stored, a restore from the back-and-forward cache, another
-// import, or the visitor pausing, turning on or forgetting. state alone
-// doesn't say which it holds, so the page keeps track (heldImport, set in
-// importCode below) and shows a held import as not kept.
+// import, or the visitor pausing, turning on or forgetting (if what is
+// stored can't be read, pausing leaves it held). state alone doesn't say
+// which it holds, so the page keeps track: importCode below sets importing
+// around the call, and the change the layer announces during it is marked
+// held if the layer stays off. Any other change clears the mark.
 let importing = false;
 let heldImport = false;
 function render(state) { /* update the page's view of what is kept, from state; if heldImport, mark it not kept */ }
 render(society.engine.getState());
 society.bus.subscribe("STATE_CHANGED", ({ state }) => {
-  if (!importing) heldImport = false; // any other change replaces a held import
+  heldImport = importing && state.enabled !== true;
   render(state);
 });
 
@@ -83,8 +85,9 @@ society.bus.subscribe("STATE_CHANGED", ({ state }) => {
 function turnOn() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
 function pause() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
 // From the visitor's "Forget" button. If the browser wouldn't remove what is
-// stored, this tab is off, but the data is still there, and other open tabs,
-// or this one after a reload, still use it: say so.
+// stored, this tab is off, but the data is still there, and other open tabs
+// still use it, as does this one as soon as another tab saves, or after a
+// reload: say so.
 function forget() {
   const { cleared } = society.forget();
   if (cleared === false) { /* tell the visitor the data couldn't be removed */ }
@@ -94,17 +97,14 @@ function forget() {
 // enable = true only when the visitor has chosen to turn the layer on with it.
 // An import form's handler, on its submit or on its button's click, calls
 // ev.preventDefault() first, so the code never leaves the browser, then
-// importCode. The layer announces the change during importSpore, so the flag
-// for "importing" is set before the call; the state it returns says whether
-// the import is only held (enabled: false).
+// importCode. A malformed code changes nothing, so the mark stays as it was.
 function importCode(raw, enable = false) {
   importing = true;
   try {
-    heldImport = society.importSpore(raw, { enable }).enabled !== true;
+    society.importSpore(raw, { enable });
   } catch (_e) { /* tell the visitor the code wasn't read */ } finally {
     importing = false;
   }
-  render(society.engine.getState());
 }
 
 // The visitor's own code, to carry to another page: show it to them, and never
@@ -115,8 +115,9 @@ function exportCode() { return society.exportSpore(); }
 The page provides the controls: turning the layer on and pausing it, a view of
 what it keeps, and one button that forgets it all. A code imported while the
 layer is off isn't kept: turning the layer on afterwards starts from what is
-stored, or from the beginning. (If the browser won't let the layer read
-storage at all, turning it on keeps the import instead.)
+stored, or from the beginning. (If what is stored can't be read, for example
+because it is damaged, turning the layer on keeps the import instead, and
+pausing leaves it held.)
 
 One gap remains, which no page can close with `localStorage` alone: input in
 the moment before a tab can see a change made in another tab. If that happens

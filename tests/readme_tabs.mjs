@@ -375,6 +375,16 @@ scenario("an import that turns the layer on, or one made while on, isn't marked 
   return { ok: heldTurnedOn === false && heldWhileOn === false && A.on(), note: `held when turning on=${heldTurnedOn}, while on=${heldWhileOn}` };
 });
 
+scenario("a malformed code after a held import leaves the mark as it was, and the next change clears it", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.importCode(code, false); const held = A.page.held();
+  A.page.importCode("not a code", false); const after = A.page.held();
+  A.page.pause(); const afterPause = A.page.held();
+  return { ok: held === true && after === true && afterPause === false && sh.stored() === null,
+    note: `held=${held}, after a malformed code=${after}, after Pause=${afterPause}` };
+});
+
 scenario("a held import's mark clears when another tab changes what is stored", (sh) => {
   const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
   Z.page.forget(); sh.tabs.delete(Z);
