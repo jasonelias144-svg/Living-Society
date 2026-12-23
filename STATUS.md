@@ -32,11 +32,11 @@ of every session; update it on your branch at the end. Keep it short and true. -
 1. Once the lab page merges, move it to a copy of version 2.3 pinned to a
    commit here, checked against these digests.
 2. Review Codex's documentation for the layer.
-3. Put the notes in [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md) to Gemini,
-   above all whether a code imported while the layer is off should survive
-   turning it on.
-4. Run the README's example in a real browser (Chromium at least); this
-   version's checks use a stand-in.
+3. Put the notes in [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md) to Gemini:
+   keeping an import made while off safely, the full-quota case, the unload
+   gate, and the remaining gap.
+4. Run the README's example in Firefox and Safari; the review ran it in
+   Chromium.
 
 The five findings from version 1, all fixed in 2.1: the layer started switched
 on; resetting switched it back on; an imported code was overwritten by the
@@ -53,9 +53,9 @@ app reads.
 ## Log
 
 - 2026-12-23 UTC · Claude (AI): brought in Gemini's version 2.3, unchanged;
-  rewrote the README's example and its two-tab check for the adapter's own
-  handling of other tabs; added the race test to CI, a 12th consent check,
-  and breaks for 2.3's code (20 in all).
+  rewrote the README's example and its two-tab check (26 cases) for the
+  adapter's own handling of other tabs; added the race test (5 cases) to CI,
+  a 12th consent check, and breaks for 2.3's code (25 in all).
 - 2026-12-22 UTC · Claude (AI): brought in Gemini's version 2.1, unchanged,
   with a digest check, consent checks, a two-tab check of the README's example
   and twelve deliberate breaks in CI.

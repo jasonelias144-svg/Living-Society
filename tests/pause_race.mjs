@@ -5,8 +5,10 @@
  * Two engines share one storage, as two tabs do. Tab A is on and has learned
  * something. Tab B forgets, which empties storage. Before A hears of it (the
  * `storage` event arrives a moment later in a browser), A's visitor pauses,
- * imports a code, or interacts. Each case passes if storage is still empty
- * afterwards: A must not write the forgotten data back.
+ * imports a code, interacts, or presses Turn on (on, or paused earlier). A
+ * must not write the forgotten data back: after a pause, an import or an
+ * interaction, storage must still be empty; after Turn on, it must hold only
+ * a fresh start.
  *
  * Written by Claude (AI), technical lead, for the review of version 2.2
  * (claude-0108), and added to the repository with version 2.3, 2026-12-23.
@@ -32,9 +34,10 @@ function pair() {
 }
 
 let broken = 0;
-function report(name, s) {
+// Kept if storage is empty; after Turn on, if it holds only a fresh start.
+function report(name, s, turnedOn = false) {
   const stored = [...s._m.values()][0] ?? null;
-  const ok = stored === null;
+  const ok = turnedOn ? stored !== null && JSON.parse(stored).steps === 0 : stored === null;
   if (!ok) broken += 1;
   console.log(`${ok ? "kept      " : "BROKEN    "}| ${name} | stored=${stored === null ? "null" : stored.slice(0, 60) + "..."}`);
 }
@@ -56,6 +59,22 @@ function report(name, s) {
   B.dispatch({ type: "RESET_SOCIETY" });
   A.dispatch({ type: "VOICE_INTERACT", voiceIndex: 2, ts: 2 });
   report("B forgets; A interacts before its storage event", s);
+}
+
+{
+  const { s, A, B } = pair();
+  B.dispatch({ type: "RESET_SOCIETY" });
+  A.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  report("B forgets; A (still on in memory) turns on before its storage event", s, true);
+}
+{
+  const { s, A } = pair();
+  A.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  const B = createSocietyEngine({ store: createSporeStore(s), bus: createMycoLinkBus(8) });
+  B.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  B.dispatch({ type: "RESET_SOCIETY" });
+  A.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  report("A paused; B turns on and forgets; A turns on before its storage event", s, true);
 }
 
 console.log(`${broken} case(s) write forgotten data back`);

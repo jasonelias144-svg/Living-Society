@@ -138,8 +138,8 @@ scenario("both on; A pauses; B clicks", (sh) => {
 scenario("both on; another page on the address clears all storage; B clicks", (sh) => {
   const A = openTab(sh, "A"); A.page.turnOn(); A.click();
   const B = openTab(sh, "B"); B.click();
-  A.storage.clear(); B.click();
-  return { ok: sh.stored() === null, note: `stored=${show(sh.stored())}` };
+  A.storage.clear(); const offAtOnce = !B.on(); B.click();
+  return { ok: sh.stored() === null && offAtOnce, note: `B off as soon as it hears=${offAtOnce}; stored=${show(sh.stored())}` };
 });
 
 scenario("both on; another tab changes an unrelated key; B stays on", (sh) => {
@@ -212,11 +212,34 @@ scenario("both on; A forgets; B's slider moves before its storage event arrives"
   return { ok: sh.stored() === null, note: `stored=${show(sh.stored())}` };
 });
 
-scenario("both on; A pauses; B clicks before its storage event arrives", (sh) => {
+scenario("both on; A pauses; B clicks before its storage event arrives, and learns nothing", (sh) => {
   const A = openTab(sh, "A"); A.page.turnOn(); A.click();
   const B = openTab(sh, "B"); B.click(); B.hold();
-  A.page.pause(); B.click(); B.deliver(); B.click();
-  return { ok: sh.stored()?.enabled === false && !B.on(), note: `B on=${B.on()}; stored=${show(sh.stored())}` };
+  A.page.pause(); const paused = sh.stored()?.steps;
+  B.click(); B.deliver(); B.click();
+  return { ok: sh.stored()?.enabled === false && sh.stored()?.steps === paused && !B.on(), note: `B on=${B.on()}; steps when paused=${paused}; stored=${show(sh.stored())}` };
+});
+
+scenario("both on; A forgets; B turns on before its storage event arrives, and starts afresh", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click(); A.click();
+  const B = openTab(sh, "B"); B.click(); B.hold();
+  A.page.forget(); B.page.turnOn(); B.deliver();
+  return { ok: sh.stored()?.steps === 0 && sh.stored()?.enabled === true, note: `stored=${show(sh.stored())}` };
+});
+
+scenario("A paused; B turns on and forgets; A turns on before its storage events arrive, and starts afresh", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click(); A.click(); A.page.pause();
+  const B = openTab(sh, "B"); A.hold();
+  B.page.turnOn(); B.page.forget(); A.page.turnOn(); A.deliver();
+  return { ok: sh.stored()?.steps === 0 && sh.stored()?.enabled === true, note: `stored=${show(sh.stored())}` };
+});
+
+scenario("both on; B learns before A hears; A pauses; what B learned is kept, paused", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const B = openTab(sh, "B"); A.hold();
+  B.click(); B.click(); const learned = sh.stored()?.steps;
+  A.page.pause(); A.deliver();
+  return { ok: sh.stored()?.enabled === false && sh.stored()?.steps === learned, note: `steps B learned=${learned}; stored=${show(sh.stored())}` };
 });
 
 scenario("an off tab picks the layer up when another tab turns it on", (sh) => {
@@ -245,6 +268,13 @@ scenario("once B starts to unload, its input is ignored, and Forget still forget
   const during = show(sh.stored());
   B.clickForget();
   return { ok: during === before && sh.stored() === null, note: `stored before=${before}, after input=${during}, after Forget=${show(sh.stored())}` };
+});
+
+scenario("once a paused tab starts to unload, Turn on is ignored", (sh) => {
+  const B = openTab(sh, "B"); B.page.turnOn(); B.click(); B.page.pause();
+  const before = show(sh.stored());
+  B.hide(false); B.page.turnOn();
+  return { ok: show(sh.stored()) === before && !B.on(), note: `stored before=${before}, after Turn on=${show(sh.stored())}` };
 });
 
 scenario("a cancelled navigation (beforeunload, no pagehide) leaves the layer working", (sh) => {

@@ -11,7 +11,7 @@ nonzero if a break goes unnoticed, if an edit no longer applies, or if the
 unchanged copy fails any of the four tests.
 
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
-version 2.3, with eight more breaks, 2026-12-23.
+version 2.3, with fourteen new breaks, 2026-12-23.
 """
 import shutil
 import subprocess
@@ -96,6 +96,26 @@ BREAKS = [
     ("the README's example dispatches to the engine, past the unload gate", "README.md",
      "function pause() { society.dispatch(", "function pause() { society.engine.dispatch(",
      TABS, "once B starts to unload"),
+    ("the README's Turn on dispatches to the engine, past the unload gate", "README.md",
+     "function turnOn() { society.dispatch(", "function turnOn() { society.engine.dispatch(",
+     TABS, "once a paused tab starts to unload"),
+    ("Turn on starts from the state in memory, not from storage", ENGINE,
+     "        const baseState = (snap.supported && snap.ok)\n"
+     "          ? (snap.exists && snap.state ? snap.state : createBaselineState())\n"
+     "          : state;",
+     "        const baseState = state;",
+     RACE, "turns on before its storage event"),
+    ("an event learns while another tab has paused the layer", ENGINE,
+     "if (!latest.exists || !latest.state || latest.state.enabled !== true) {",
+     "if (!latest.exists || !latest.state) {",
+     TABS, "and learns nothing"),
+    ("a pause stores the state in memory, not the stored one", ENGINE,
+     "          state = { ...snap.state, enabled: false };", "          state = { ...state, enabled: false };",
+     TABS, "what B learned is kept"),
+    ("the page ignores storage being cleared", ADAPTER,
+     "if (ev && ev.key !== null && ev.key !== undefined && ev.key !== storageKey) return;",
+     "if (ev && ev.key !== storageKey) return;",
+     TABS, "clears all storage"),
 ]
 
 

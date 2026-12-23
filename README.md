@@ -31,8 +31,9 @@ step and no network requests.
 ## State
 
 Gemini's version 2.3 is here, unchanged: four modules in `src/`, Gemini's test
-in `tests/`, and Gemini's [manifest](manifest.json) and
-[provenance note](PROVENANCE.md). The adapter now keeps each tab in step with
+in `tests/`, and Gemini's [manifest](manifest.json). Gemini's
+[provenance note](PROVENANCE.md) is here too, its words unchanged (see the
+review record). The adapter now keeps each tab in step with
 the others itself, and the layer reads storage again before every save, so a
 tab that hasn't yet heard of a forget elsewhere doesn't write the forgotten
 data back. [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md) records how it was
@@ -57,18 +58,26 @@ const society = attachLivingSocietyToMidpoint(document, window);
 // the layer on, pauses it, forgets it or clears storage, it reads the layer's
 // state from storage again; so does a page the browser restores from its
 // back-and-forward cache. Once the page starts to unload, it ignores input,
-// except Forget. Show what the layer keeps whenever it changes:
-society.bus.subscribe("STATE_CHANGED", ({ state }) => {
-  /* update the page's view of what is kept, from state */
-});
+// except Forget.
+
+// Show what the layer keeps: once now, then whenever it changes. While the
+// layer is off, state can hold a code imported but not kept; show it as such
+// (state.enabled says whether anything is kept).
+function render(state) { /* update the page's view of what is kept, from state */ }
+render(society.engine.getState());
+society.bus.subscribe("STATE_CHANGED", ({ state }) => render(state));
 
 // Use society.dispatch, never society.engine.dispatch, so that input arriving
 // while the page unloads is ignored.
 // Only from the visitor's own "Turn on" and "Pause" buttons, with real booleans:
 function turnOn() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
 function pause() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
-// From the visitor's "Forget" button:
-function forget() { society.forget(); }
+// From the visitor's "Forget" button. If the browser wouldn't remove what is
+// stored, the layer is off but the data is still there: say so.
+function forget() {
+  const { cleared } = society.forget();
+  if (cleared === false) { /* tell the visitor the data couldn't be removed */ }
+}
 
 // A code someone pastes can be malformed; catch it and say so. Pass
 // enable = true only when the visitor has chosen to turn the layer on with it.
@@ -83,10 +92,14 @@ function importCode(raw, enable = false) {
 The page provides the controls: turning the layer on and pausing it, a view of
 what it keeps, and one button that forgets it all. A code imported while the
 layer is off isn't kept: turning the layer on afterwards starts from what is
-stored, or from the beginning. One gap remains, which no
-page can close with browser storage alone: input in the few milliseconds
-before a tab hears of a change made in another tab. Reading storage again
-before each save narrows it; see [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md).
+stored, or from the beginning.
+
+One gap remains, which no page can close with `localStorage` alone: input in
+the moment before a tab can see a change made in another tab. If that happens
+right after a Forget, the forgotten data is written back, and every tab shows
+it again, the one where Forget was pressed included. Reading storage again
+before each save narrows the gap: about a millisecond in this review's runs in
+Chromium. See [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md).
 
 ## Checks
 
