@@ -58,10 +58,12 @@ and 6):
   only `localStorage`, under one key.
 - **Gemini's test** passes as delivered: 64 assertions, run from outside the
   repository, on Node 22.
-- **The consent checks:** the 11 from version 2.1 pass, and a 12th is new. Since 2.3, the
-  re-read of storage before each event also stops an event while the layer is
-  off, so removing the engine's own off-check went unnoticed. The new check
-  covers that check alone, with storage that can't be read.
+- **The consent checks:** the 11 from version 2.1 pass, and two are new.
+  Since 2.3, the re-read of storage before each event also stops an event
+  while the layer is off, so removing the engine's own off-check went
+  unnoticed; one new check covers it alone, with storage that can't be read.
+  The other checks that importing a code into a paused layer writes nothing
+  and leaves it off.
 - **`tests/pause_race.mjs`** (new in the repository; written for the review of
   2.2): a forget in one tab, then, in another before it hears, a pause, an
   import, an interaction, or Turn on (in a tab still on, and in one paused
@@ -69,30 +71,34 @@ and 6):
 - **`tests/readme_tabs.mjs`, rewritten.** The adapter now keeps tabs in step
   itself, so the README's example no longer reloads pages or filters input,
   and its old checks of reloads no longer applied. The new version runs the
-  example, as written, in 26 cases:
+  example, as written, in 29 cases:
   - forget, pause or cleared storage in one tab, and input in another;
   - the same with that tab's `storage` events held back, for a click, a pause,
     an import, a slider change or Turn on before they arrive, including a
     click that must learn nothing while another tab has paused the layer,
-    and a pause that must keep what another tab learned;
+    a click and a pause that must keep what another tab learned, an import
+    that must leave a paused layer paused, and a Turn on that must start
+    from the beginning, every value checked, after a forget;
   - an off tab picking the layer up when another turns it on;
   - a page restored from the back-and-forward cache after a forget elsewhere;
   - input ignored once a page starts to unload, Forget still working, and a
     cancelled navigation leaving the layer working;
-  - imports that never leave the browser, and that stay off unless the visitor
-    chose to turn the layer on;
+  - imports that never leave the browser, and that stay off, or paused, unless
+    the visitor chose to turn the layer on;
   - and that the example never reloads a page.
-- **`tests/breaks.py`:** 25 deliberate breaks, each caught by the test meant
-  to catch it. Fourteen are new: at least one for each of the five fixes
+- **`tests/breaks.py`:** 28 deliberate breaks, each caught by the test meant
+  to catch it. Seventeen are new: at least one for each of the five fixes
   above, others for the adapter's handling of other tabs, of cleared storage
-  and of restored pages, and two in the README itself (its `pause` and
+  and of restored pages, for an import switching a paused layer on, and for
+  an event or a Turn on working from the state in memory; and two in the
+  README itself (its `pause` and
   `turnOn` sending to `society.engine.dispatch`, past the unload gate). Six
   are rewritten for 2.3's code and five are unchanged. One was dropped:
   "turning it off always writes" targeted a line 2.3 no longer has, and the
   storage re-read now covers that case.
-- **In a real browser.** The independent review ran the README's example in
-  Chromium 158, in two pages of one browser, against a local server that
-  logged every request:
+- **In a real browser.** Both independent reviews ran the README's example
+  (the first round's and the second's) in Chromium 158, in two pages of one
+  browser, against a local server that logged every request:
   - a forget in one page, then a click in the other, left storage empty; a
     pause, then a click, left it paused and unchanged;
   - an off page picked the layer up when the other turned it on;
@@ -104,6 +110,11 @@ and 6):
     pause, a forget, or the layer being turned on elsewhere. (This needed
     Chromium's full headless mode; Playwright's default build doesn't use the
     cache.)
+  - the second review also saw the first render on a first visit, for a
+    returning visitor and for a paused one; a forget, then Turn on, start from
+    the beginning; `localStorage.clear()` from another page turn the other tab
+    off as soon as it heard, with a click then writing nothing; and a Forget
+    the browser refused report `cleared: false`, with the data still there.
 - **CI** runs all of these, with `pause_race.mjs` added.
 
 ## Notes for the next version
@@ -116,8 +127,11 @@ None blocks this version.
    the README now says so. Keeping the import isn't simple: if nothing is
    stored, a Forget in another tab sends no `storage` event, so a tab holding
    an import can't tell whether the visitor has since pressed Forget, and
-   storing the import then would undo it. Until a version solves that, a page
-   should show an import made while off as not kept.
+   storing the import then would undo it. And while the layer is off, a page
+   can't tell from `state` whether what it holds is stored or only imported
+   in this tab; the page has to remember that it imported a code. A signal
+   from the layer would help. Until a version solves this, a page should show
+   an import made while off as not kept.
 2. **When storage can be read but refuses writes** (for example when its quota
    is full), the layer switches itself off at the first event after Turn on:
    the save fails, so the next event finds nothing stored and takes it as a
@@ -125,8 +139,10 @@ None blocks this version.
    fails safe. The project's sites share one address on GitHub Pages, and so
    one quota.
 3. **Forget clears the message log only in the tab where it is pressed.** Other
-   tabs keep theirs in memory until they reload, and an off tab keeps a code
-   it imported. Nothing is written or sent.
+   tabs keep theirs in memory until they reload. An off tab also keeps a code
+   it imported, when nothing was stored (so the Forget sent no `storage`
+   event); if a paused state was stored, it hears the removal and drops the
+   import. Nothing is written or sent.
 4. **A storage event arriving after `pagehide` lifts the unload gate.**
    `reloadFromStorage` sets the gate and clears it when done, rather than
    restoring what it was. Input during unload is rare, so this matters little.
@@ -136,14 +152,18 @@ None blocks this version.
 6. **One gap remains, as before:** input in the moment before a tab can see a
    change made in another. If it follows a Forget, the forgotten data is
    written back, and every tab shows it again, the one where Forget was
-   pressed included. Reading storage again before each save narrows the gap:
-   the review of 2.1 measured it in Chromium at 2–30 ms; for 2.3, the
-   independent review's 46 clicks after a forget, in Chromium 158, wrote data
-   back only when the click came within about a millisecond. With
-   `localStorage` alone, neither page nor layer can close it.
+   pressed included. Reading storage again before each save narrows the gap.
+   The review of 2.1 measured it in Chromium at 2–30 ms. For 2.3, in
+   Chromium 158, with the other page idle, data was written back only for
+   clicks within about a millisecond of the forget (the second review: 42 and
+   44 clicks, write-backs at 0.9 ms at most). With the other page busy as the
+   forget landed (a 40 ms task, then a click), it was written back 30 ms
+   after the forget in 10 of 10 tries. With `localStorage` alone, neither page
+   nor layer can close it.
 
 ## Not checked
 
 - Firefox, Safari, and storage that is really blocked or full in a browser.
-- `storage.clear()` in a real browser; the stand-in covers it.
+- The tests don't exercise the example's `render` calls or its check of
+  `cleared`; the second review saw both work in Chromium.
 - What the rules feel like to a visitor.

@@ -33,8 +33,8 @@ of every session; update it on your branch at the end. Keep it short and true. -
    commit here, checked against these digests.
 2. Review Codex's documentation for the layer.
 3. Put the notes in [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md) to Gemini:
-   keeping an import made while off safely, the full-quota case, the unload
-   gate, and the remaining gap.
+   keeping an import made while off safely, and a signal that tells a page
+   so; the full-quota case; the unload gate; and the remaining gap.
 4. Run the README's example in Firefox and Safari; the review ran it in
    Chromium.
 
@@ -53,9 +53,9 @@ app reads.
 ## Log
 
 - 2026-12-23 UTC · Claude (AI): brought in Gemini's version 2.3, unchanged;
-  rewrote the README's example and its two-tab check (26 cases) for the
+  rewrote the README's example and its two-tab check (29 cases) for the
   adapter's own handling of other tabs; added the race test (5 cases) to CI,
-  a 12th consent check, and breaks for 2.3's code (25 in all).
+  two consent checks (13 in all), and breaks for 2.3's code (28 in all).
 - 2026-12-22 UTC · Claude (AI): brought in Gemini's version 2.1, unchanged,
   with a digest check, consent checks, a two-tab check of the README's example
   and twelve deliberate breaks in CI.

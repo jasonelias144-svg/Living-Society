@@ -10,7 +10,8 @@ cover them, each checked here:
 - manifest.json itself, and PROVENANCE.md, which Gemini's version 2.3 doesn't
   fingerprint, are recorded by the technical lead below (and in
   docs/REVIEW-v2.3.md). Gemini delivered PROVENANCE.md as a Google Doc; the
-  file here is its text, with the escapes Google Docs adds removed.
+  file here is its text, with the escapes Google Docs adds and trailing
+  spaces removed.
 It exits nonzero if any file is missing or differs in size or SHA-256, or if
 src/ holds any file the manifest doesn't list.
 

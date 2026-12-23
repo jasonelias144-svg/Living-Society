@@ -37,7 +37,7 @@ let broken = 0;
 // Kept if storage is empty; after Turn on, if it holds only a fresh start.
 function report(name, s, turnedOn = false) {
   const stored = [...s._m.values()][0] ?? null;
-  const ok = turnedOn ? stored !== null && JSON.parse(stored).steps === 0 : stored === null;
+  const ok = turnedOn ? stored !== null && JSON.stringify({ ...JSON.parse(stored), enabled: false }) === JSON.stringify(createBaselineState()) : stored === null;
   if (!ok) broken += 1;
   console.log(`${ok ? "kept      " : "BROKEN    "}| ${name} | stored=${stored === null ? "null" : stored.slice(0, 60) + "..."}`);
 }

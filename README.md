@@ -60,9 +60,11 @@ const society = attachLivingSocietyToMidpoint(document, window);
 // back-and-forward cache. Once the page starts to unload, it ignores input,
 // except Forget.
 
-// Show what the layer keeps: once now, then whenever it changes. While the
-// layer is off, state can hold a code imported but not kept; show it as such
-// (state.enabled says whether anything is kept).
+// Show what the layer keeps: once now, then whenever it changes. A paused
+// layer still keeps what it learned, until Forget; state.enabled says only
+// whether it is learning. A code imported while the layer is off is held in
+// this tab, not kept, and state alone doesn't say so: the page knows when it
+// imported one, and shows it as not kept.
 function render(state) { /* update the page's view of what is kept, from state */ }
 render(society.engine.getState());
 society.bus.subscribe("STATE_CHANGED", ({ state }) => render(state));
@@ -98,8 +100,9 @@ One gap remains, which no page can close with `localStorage` alone: input in
 the moment before a tab can see a change made in another tab. If that happens
 right after a Forget, the forgotten data is written back, and every tab shows
 it again, the one where Forget was pressed included. Reading storage again
-before each save narrows the gap: about a millisecond in this review's runs in
-Chromium. See [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md).
+before each save narrows the gap. In this review's runs in Chromium it was
+about a millisecond while the other page was idle, and up to 30 ms while it
+was busy. See [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md).
 
 ## Checks
 

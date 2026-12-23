@@ -30,7 +30,7 @@
  */
 import fs from "node:fs";
 import { attachLivingSocietyToMidpoint } from "../src/midpoint-adapter.js";
-import { DEFAULT_STORAGE_KEY } from "../src/spore-store.js";
+import { DEFAULT_STORAGE_KEY, createBaselineState } from "../src/spore-store.js";
 
 const readme = fs.readFileSync(new URL("../README.md", import.meta.url), "utf8");
 const open = readme.indexOf("```js\n");
@@ -57,6 +57,7 @@ function sharedStorage() {
       };
     },
     stored() { const r = map.get(DEFAULT_STORAGE_KEY); return r ? JSON.parse(r) : null; },
+    afresh() { const r = map.get(DEFAULT_STORAGE_KEY); return !!r && JSON.stringify({ ...JSON.parse(r), enabled: false }) === JSON.stringify(createBaselineState()); },
   };
 }
 
@@ -224,14 +225,14 @@ scenario("both on; A forgets; B turns on before its storage event arrives, and s
   const A = openTab(sh, "A"); A.page.turnOn(); A.click(); A.click();
   const B = openTab(sh, "B"); B.click(); B.hold();
   A.page.forget(); B.page.turnOn(); B.deliver();
-  return { ok: sh.stored()?.steps === 0 && sh.stored()?.enabled === true, note: `stored=${show(sh.stored())}` };
+  return { ok: sh.afresh() && sh.stored()?.enabled === true, note: `stored=${show(sh.stored())}` };
 });
 
 scenario("A paused; B turns on and forgets; A turns on before its storage events arrive, and starts afresh", (sh) => {
   const A = openTab(sh, "A"); A.page.turnOn(); A.click(); A.click(); A.page.pause();
   const B = openTab(sh, "B"); A.hold();
   B.page.turnOn(); B.page.forget(); A.page.turnOn(); A.deliver();
-  return { ok: sh.stored()?.steps === 0 && sh.stored()?.enabled === true, note: `stored=${show(sh.stored())}` };
+  return { ok: sh.afresh() && sh.stored()?.enabled === true, note: `stored=${show(sh.stored())}` };
 });
 
 scenario("both on; B learns before A hears; A pauses; what B learned is kept, paused", (sh) => {
@@ -240,6 +241,30 @@ scenario("both on; B learns before A hears; A pauses; what B learned is kept, pa
   B.click(); B.click(); const learned = sh.stored()?.steps;
   A.page.pause(); A.deliver();
   return { ok: sh.stored()?.enabled === false && sh.stored()?.steps === learned, note: `steps B learned=${learned}; stored=${show(sh.stored())}` };
+});
+
+scenario("both on; B learns before A hears; A clicks; what B learned is kept, with A's click", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const B = openTab(sh, "B"); A.hold();
+  B.click(); B.click(); const learned = sh.stored()?.steps;
+  A.click(); A.deliver();
+  return { ok: sh.stored()?.enabled === true && sh.stored()?.steps === learned + 1, note: `steps B learned=${learned}; stored=${show(sh.stored())}` };
+});
+
+scenario("both on; A pauses; B imports a code, not turning on, before its storage event arrives; the layer stays paused", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click();
+  const code = A.page.society.exportSpore();
+  const B = openTab(sh, "B"); B.click(); B.hold();
+  A.page.pause(); const paused = show(sh.stored());
+  B.submitImport(code, false); B.deliver();
+  return { ok: show(sh.stored()) === paused && !B.on() && B.sent === 0, note: `paused=${paused}; stored=${show(sh.stored())}; B on=${B.on()}` };
+});
+
+scenario("a paused tab imports a code without choosing to turn on; it stays paused", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click(); A.click();
+  const code = A.page.society.exportSpore(); A.page.pause(); const paused = show(sh.stored());
+  A.submitImport(code, false);
+  return { ok: show(sh.stored()) === paused && !A.on(), note: `paused=${paused}; stored=${show(sh.stored())}; A on=${A.on()}` };
 });
 
 scenario("an off tab picks the layer up when another tab turns it on", (sh) => {

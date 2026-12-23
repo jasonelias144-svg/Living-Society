@@ -140,6 +140,19 @@ check("after turning it off, events write nothing and it stays off on reload", (
   assert.equal(engineWith(s).getState().enabled, false);
 });
 
+check("after turning it off, importing a code writes nothing and leaves it off", () => {
+  const s = countingStorage();
+  const e = engineWith(s);
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  e.dispatch({ type: "VOICE_INTERACT", voiceIndex: 1, ts: 1000 });
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  const writes = s.log.set;
+  e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()) });
+  assert.equal(s.log.set, writes);
+  assert.equal(e.getState().enabled, false);
+  assert.equal(engineWith(s).getState().enabled, false);
+});
+
 // A small stand-in for the page: the three elements the adapter looks for, and
 // three voice buttons in the voice list.
 function fakePage(storage) {

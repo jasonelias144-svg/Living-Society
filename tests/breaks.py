@@ -11,7 +11,7 @@ nonzero if a break goes unnoticed, if an edit no longer applies, or if the
 unchanged copy fails any of the four tests.
 
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
-version 2.3, with fourteen new breaks, 2026-12-23.
+version 2.3, with seventeen new breaks, 2026-12-23.
 """
 import shutil
 import subprocess
@@ -112,6 +112,19 @@ BREAKS = [
     ("a pause stores the state in memory, not the stored one", ENGINE,
      "          state = { ...snap.state, enabled: false };", "          state = { ...state, enabled: false };",
      TABS, "what B learned is kept"),
+    ("an import into a paused layer switches it on", ENGINE,
+     "liveEnabled = Boolean(snap.exists && snap.state && snap.state.enabled === true);",
+     "liveEnabled = Boolean(snap.exists && snap.state);",
+     TABS, "a paused tab imports a code"),
+    ("Turn on keeps what is in memory, with only the step count reset", ENGINE,
+     "        const baseState = (snap.supported && snap.ok)\n"
+     "          ? (snap.exists && snap.state ? snap.state : createBaselineState())\n"
+     "          : state;",
+     "        const baseState = { ...state, steps: 0 };",
+     RACE, "turns on before its storage event"),
+    ("an event works on the state in memory, not the newer stored one", ENGINE,
+     "      state = latest.state;\n", "",
+     TABS, "A clicks; what B learned is kept"),
     ("the page ignores storage being cleared", ADAPTER,
      "if (ev && ev.key !== null && ev.key !== undefined && ev.key !== storageKey) return;",
      "if (ev && ev.key !== storageKey) return;",
