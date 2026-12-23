@@ -175,6 +175,18 @@ check("attaching the adapter, and using the page while off, writes nothing", () 
   assert.equal(api.engine.getState().lastVoice, 1);
 });
 
+// Since v2.3 each event re-reads storage first, and that read also stops an
+// event while off. This check keeps the engine's own off-check covered on its
+// own: when storage can't be read, that re-read can't help.
+check("when stored data can't be read, events while off still write nothing", () => {
+  const s = countingStorage();
+  s.getItem = () => { throw new Error("blocked"); };
+  const e = engineWith(s);
+  for (const type of KINDS) e.dispatch({ type, voiceIndex: 3, axis: 80, ts: 5000 });
+  assert.equal(s.log.set, 0);
+  assert.equal(e.getState().steps, 0);
+});
+
 check("an adapter whose storage throws still loads, off", () => {
   const { doc } = fakePage(null);
   const win = {};

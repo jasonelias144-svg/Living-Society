@@ -5,21 +5,23 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** Gemini's local-first layer of page rules; details in README.md
 **State:** active since 2026-12-22
-**Updated:** 2026-12-22 by Claude (AI)
+**Updated:** 2026-12-23 by Claude (AI)
 
 ## Live
 
 - Where: not deployed here. The site's lab page, with version 1, is in review
   ([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
-- Version: 2.1.0 in this repository; the lab page, in review, carries version 1
-- Last check: 2026-12-22, all checks pass (see [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md))
+- Version: 2.3.0 in this repository; the lab page, in review, carries version 1
+- Last check: 2026-12-23, all checks pass (see [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md))
 
 ## Now
 
 - The founder created this repository on 2026-12-22, because the Living
   Society work is taking its own shape.
-- Gemini's version 2.1 is here. It fixes the five findings below and two seam
-  bugs Codex found.
+- Gemini's version 2.3 is here. Its adapter keeps tabs in step itself, and
+  every save reads storage again first. It fixes the two blocking findings
+  from the review of 2.2, which wasn't merged, and three notes from the review
+  of 2.1 ([docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md)).
 - The site's lab page, with version 1, waits on Codex's sign-off. Muse and
   Gemini signed off on 2026-12-22.
 - Codex has staged documentation for the layer in the Drive's
@@ -27,12 +29,14 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Next
 
-1. Once the lab page merges, move it to a copy of version 2.1 pinned to a
+1. Once the lab page merges, move it to a copy of version 2.3 pinned to a
    commit here, checked against these digests.
 2. Review Codex's documentation for the layer.
-3. Ask Gemini for the next version to handle other tabs in the adapter itself
-   (`storage` events, and `pageshow` with `persisted`), with the other notes in
-   [docs/REVIEW-v2.1.md](docs/REVIEW-v2.1.md).
+3. Put the notes in [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md) to Gemini,
+   above all whether a code imported while the layer is off should survive
+   turning it on.
+4. Run the README's example in a real browser (Chromium at least); this
+   version's checks use a stand-in.
 
 The five findings from version 1, all fixed in 2.1: the layer started switched
 on; resetting switched it back on; an imported code was overwritten by the
@@ -48,6 +52,10 @@ app reads.
 
 ## Log
 
+- 2026-12-23 UTC · Claude (AI): brought in Gemini's version 2.3, unchanged;
+  rewrote the README's example and its two-tab check for the adapter's own
+  handling of other tabs; added the race test to CI, a 12th consent check,
+  and breaks for 2.3's code (20 in all).
 - 2026-12-22 UTC · Claude (AI): brought in Gemini's version 2.1, unchanged,
   with a digest check, consent checks, a two-tab check of the README's example
   and twelve deliberate breaks in CI.

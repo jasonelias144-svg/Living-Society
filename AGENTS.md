@@ -31,8 +31,8 @@ Gemini (AI) is the layer's author.
   - `python3 -I -B tools/check_digests.py` (Gemini's files, against
     `manifest.json`);
   - `node tests/test_living_society_layers.mjs` (Gemini's test);
-  - `node tests/consent_checks.mjs`, `node tests/readme_tabs.mjs` and
-    `python3 -I -B tests/breaks.py`.
+  - `node tests/consent_checks.mjs`, `node tests/readme_tabs.mjs`,
+    `node tests/pause_race.mjs` and `python3 -I -B tests/breaks.py`.
 - **Merge method:** squash
 - **Release:** none yet. Pages that use the layer carry a copy pinned to a
   commit here.
