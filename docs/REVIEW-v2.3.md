@@ -101,9 +101,10 @@ and 6):
   are rewritten for 2.3's code and five are unchanged. One was dropped:
   "turning it off always writes" targeted a line 2.3 no longer has, and the
   storage re-read now covers that case.
-- **In a real browser.** Both independent reviews ran the README's example
-  (the first round's and the second's) in Chromium 158, in two pages of one
-  browser, against a local server that logged every request:
+- **In a real browser.** The first, second and fourth independent reviews ran
+  the README's example, as it stood at their round, in Chromium 158, in two
+  pages of one browser, against a local server that logged every request; the
+  third ran it to measure the remaining gap:
   - a forget in one page, then a click in the other, left storage empty; a
     pause, then a click, left it paused and unchanged;
   - an off page picked the layer up when the other turned it on;
@@ -138,7 +139,11 @@ None blocks this version.
    can't tell from `state` whether what it holds is stored or only imported
    in this tab; the page has to remember that it imported a code. A signal
    from the layer would help. Until a version solves this, a page should show
-   an import made while off as not kept.
+   an import made while off as not kept; the README's example now does,
+   tracking it itself. One exception: when the browser won't let the layer
+   read storage at all, Turn on keeps the import instead of starting from the
+   beginning. It keeps only what the visitor imported, after they turned the
+   layer on.
 2. **When storage can be read but refuses writes** (for example when its quota
    is full), the layer switches itself off at the first event after Turn on:
    the save fails, so the next event finds nothing stored and takes it as a
@@ -167,8 +172,10 @@ None blocks this version.
    forget landed, it was written back for as long as that page stayed busy:
    30 ms after the forget with a 40 ms task (the second review, 10 of 10
    tries), and 30–31, 90–92 and 241 ms with 40, 100 and 250 ms tasks (the
-   third review, 5 of 5 each). With `localStorage` alone, neither page nor
-   layer can close it.
+   third review, 5 of 5 each). The fourth review sent clicks 10 to 235 ms
+   after a forget during a 250 ms task: each wrote the data back (4 of 4
+   each); a click at 270 ms, after the task, wrote nothing. With
+   `localStorage` alone, neither page nor layer can close it.
 
 ## Not checked
 

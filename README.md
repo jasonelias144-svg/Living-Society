@@ -58,17 +58,24 @@ const society = attachLivingSocietyToMidpoint(document, window);
 // the layer on, pauses it, forgets it or clears storage, it reads the layer's
 // state from storage again; so does a page the browser restores from its
 // back-and-forward cache. Once the page starts to unload, it ignores input,
-// except Forget.
+// except Forget (a change from another tab during the unload lifts this).
 
 // Show what the layer keeps: once now, then whenever it changes. A paused
 // layer still keeps what it learned, until Forget; state.enabled says only
 // whether it is learning. A code imported while the layer is off is held in
-// this tab only, not kept, until the next change replaces it (a change in
-// another tab, or the visitor pausing, turning on or forgetting). state alone
-// doesn't say which it holds; the page knows when it imported one.
-function render(state) { /* update the page's view of what is kept, from state */ }
+// this tab only, not kept, until something replaces it: a change another tab
+// makes to what is stored, a restore from the back-and-forward cache, another
+// import, or the visitor pausing, turning on or forgetting. state alone
+// doesn't say which it holds, so the page keeps track (heldImport, set in
+// importCode below) and shows a held import as not kept.
+let importing = false;
+let heldImport = false;
+function render(state) { /* update the page's view of what is kept, from state; if heldImport, mark it not kept */ }
 render(society.engine.getState());
-society.bus.subscribe("STATE_CHANGED", ({ state }) => render(state));
+society.bus.subscribe("STATE_CHANGED", ({ state }) => {
+  if (!importing) heldImport = false; // any other change replaces a held import
+  render(state);
+});
 
 // Use society.dispatch, never society.engine.dispatch, so that input arriving
 // while the page unloads is ignored.
@@ -76,7 +83,8 @@ society.bus.subscribe("STATE_CHANGED", ({ state }) => render(state));
 function turnOn() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
 function pause() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
 // From the visitor's "Forget" button. If the browser wouldn't remove what is
-// stored, the layer is off but the data is still there: say so.
+// stored, this tab is off, but the data is still there, and other open tabs,
+// or this one after a reload, still use it: say so.
 function forget() {
   const { cleared } = society.forget();
   if (cleared === false) { /* tell the visitor the data couldn't be removed */ }
@@ -86,16 +94,29 @@ function forget() {
 // enable = true only when the visitor has chosen to turn the layer on with it.
 // An import form's handler, on its submit or on its button's click, calls
 // ev.preventDefault() first, so the code never leaves the browser, then
-// importCode.
+// importCode. The layer announces the change during importSpore, so the flag
+// for "importing" is set before the call; the state it returns says whether
+// the import is only held (enabled: false).
 function importCode(raw, enable = false) {
-  try { society.importSpore(raw, { enable }); } catch (_e) { /* tell the visitor the code wasn't read */ }
+  importing = true;
+  try {
+    heldImport = society.importSpore(raw, { enable }).enabled !== true;
+  } catch (_e) { /* tell the visitor the code wasn't read */ } finally {
+    importing = false;
+  }
+  render(society.engine.getState());
 }
+
+// The visitor's own code, to carry to another page: show it to them, and never
+// send it anywhere yourself.
+function exportCode() { return society.exportSpore(); }
 ```
 
 The page provides the controls: turning the layer on and pausing it, a view of
 what it keeps, and one button that forgets it all. A code imported while the
 layer is off isn't kept: turning the layer on afterwards starts from what is
-stored, or from the beginning.
+stored, or from the beginning. (If the browser won't let the layer read
+storage at all, turning it on keeps the import instead.)
 
 One gap remains, which no page can close with `localStorage` alone: input in
 the moment before a tab can see a change made in another tab. If that happens
