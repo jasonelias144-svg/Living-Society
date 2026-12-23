@@ -1,4 +1,4 @@
-/* Layer 1: Inter-Organism Event Bus (Pub/Sub Mediator Pattern) — v2
+/* Layer 1: Inter-Organism Event Bus (Pub/Sub Mediator Pattern) — v2.3
  * CC0-1.0 · Zero dependencies · Zero DOM access · Bounded ring buffer
  */
 export function createMycoLinkBus(maxPackets = 24) {
@@ -18,6 +18,10 @@ export function createMycoLinkBus(maxPackets = 24) {
     return pkt;
   }
 
+  function clearPackets() {
+    packets.length = 0;
+  }
+
   function emit(eventType, detail) {
     const set = listeners.get(eventType);
     if (!set) return;
@@ -28,5 +32,5 @@ export function createMycoLinkBus(maxPackets = 24) {
     return packets.slice();
   }
 
-  return { subscribe, emit, recordPacket, getPackets };
+  return { subscribe, emit, recordPacket, clearPackets, getPackets };
 }

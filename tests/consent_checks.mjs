@@ -140,6 +140,19 @@ check("after turning it off, events write nothing and it stays off on reload", (
   assert.equal(engineWith(s).getState().enabled, false);
 });
 
+check("after turning it off, importing a code writes nothing and leaves it off", () => {
+  const s = countingStorage();
+  const e = engineWith(s);
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  e.dispatch({ type: "VOICE_INTERACT", voiceIndex: 1, ts: 1000 });
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  const writes = s.log.set;
+  e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()) });
+  assert.equal(s.log.set, writes);
+  assert.equal(e.getState().enabled, false);
+  assert.equal(engineWith(s).getState().enabled, false);
+});
+
 // A small stand-in for the page: the three elements the adapter looks for, and
 // three voice buttons in the voice list.
 function fakePage(storage) {
@@ -173,6 +186,37 @@ check("attaching the adapter, and using the page while off, writes nothing", () 
   handlers["axisSlider:change"]();
   assert.equal(api.engine.getState().steps, 2);
   assert.equal(api.engine.getState().lastVoice, 1);
+});
+
+// Since v2.3 each event re-reads storage first, and that read also stops an
+// event while off. This check keeps the engine's own off-check covered on its
+// own: when storage can't be read, that re-read can't help.
+check("when stored data can't be read, events while off still write nothing", () => {
+  const s = countingStorage();
+  s.getItem = () => { throw new Error("blocked"); };
+  const e = engineWith(s);
+  for (const type of KINDS) e.dispatch({ type, voiceIndex: 3, axis: 80, ts: 5000 });
+  assert.equal(s.log.set, 0);
+  assert.equal(e.getState().steps, 0);
+});
+
+check("when stored data can't be read, a pause and an import while off write nothing and leave it off", () => {
+  const s = countingStorage();
+  s.getItem = () => { throw new Error("blocked"); };
+  const e = engineWith(s);
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()) });
+  assert.equal(s.log.set, 0);
+  assert.equal(e.getState().enabled, false);
+});
+
+check("the page's importSpore turns the layer on only for enable === true", () => {
+  const s = countingStorage();
+  const { doc, win } = fakePage(s);
+  const api = attachLivingSocietyToMidpoint(doc, win);
+  for (const enable of ["true", "false", 1, {}]) api.importSpore(encodeSpore(createBaselineState()), { enable });
+  assert.equal(s.log.set, 0);
+  assert.equal(api.engine.getState().enabled, false);
 });
 
 check("an adapter whose storage throws still loads, off", () => {

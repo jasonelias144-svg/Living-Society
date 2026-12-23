@@ -3,27 +3,32 @@
 
 Usage (from the repository root): python3 -I -B tools/check_digests.py
 
-The repository keeps Gemini's files byte for byte (AGENTS.md). Three records
+The repository keeps Gemini's files byte for byte (AGENTS.md). Two records
 cover them, each checked here:
-- manifest.json lists the modules, the test and package.json;
-- Gemini's PROVENANCE.md records manifest.json's own digest;
-- PROVENANCE.md's digest isn't recorded by Gemini, so the technical lead
-  records it below (and in docs/REVIEW-v2.1.md).
+- manifest.json lists the modules, the test and package.json, with their
+  sizes and digests;
+- manifest.json itself, and PROVENANCE.md, which Gemini's version 2.3 doesn't
+  fingerprint, are recorded by the technical lead below (and in
+  docs/REVIEW-v2.3.md). Gemini delivered PROVENANCE.md as a Google Doc; the
+  file here is its text, with the escapes Google Docs adds and trailing
+  spaces removed.
 It exits nonzero if any file is missing or differs in size or SHA-256, or if
 src/ holds any file the manifest doesn't list.
 
-CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22.
+CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
+version 2.3, 2026-12-23.
 """
 import hashlib
 import json
-import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Recorded by the technical lead on 2026-12-22, from the file as Gemini delivered it.
-PROVENANCE = ("PROVENANCE.md", 2615, "ab78f0c664215c12b937e04f870bfd971187148541a692593bc183f98da22d8f")
-MANIFEST_LINE = re.compile(r"`manifest\.json` — `(\d+)` bytes — SHA-256: `([0-9a-f]{64})`")
+# Recorded by the technical lead on 2026-12-23, from the files as Gemini delivered them.
+RECORDED = [
+    ("manifest.json", 1709, "24fd9131dcfa7696e80f5fd988fb94bbd24b71e3cbc3196ab0d83cf4fb2ee30f"),
+    ("PROVENANCE.md", 2820, "9ebe28b9cd7ad42f61f97e50beb1a29b48b97dc6c17d7fd8a1e92df026253656"),
+]
 
 
 def matches(path, size, digest):
@@ -33,32 +38,24 @@ def matches(path, size, digest):
 
 def main():
     problems = []
-    if not (ROOT / "manifest.json").is_file():
-        print("missing: manifest.json")
-        return 1
-    name, size, digest = PROVENANCE
-    if not (ROOT / name).is_file():
-        problems.append(f"missing: {name}")
-        problems.append("not checked: manifest.json against PROVENANCE.md, which is missing")
-    else:
-        if not matches(ROOT / name, size, digest):
+    for name, size, digest in RECORDED:
+        if not (ROOT / name).is_file():
+            problems.append(f"missing: {name}")
+        elif not matches(ROOT / name, size, digest):
             problems.append(f"changed: {name}")
-        text = (ROOT / name).read_bytes().decode("utf-8", errors="replace")
-        recorded = MANIFEST_LINE.findall(text)
-        if len(recorded) != 1 or not matches(ROOT / "manifest.json", int(recorded[0][0]), recorded[0][1]):
-            problems.append("changed: manifest.json (against its digest in PROVENANCE.md)")
     try:
         manifest = json.loads((ROOT / "manifest.json").read_bytes().decode("utf-8"))
-        files = manifest["files"]
+        entries = manifest["files"]
         version = manifest["version"]
-        if not isinstance(version, str) or not isinstance(files, dict) or not all(
-                isinstance(e, dict) and isinstance(e.get("bytes"), int) and isinstance(e.get("sha256"), str)
-                for e in files.values()):
+        if not isinstance(version, str) or not isinstance(entries, list) or not all(
+                isinstance(e, dict) and isinstance(e.get("path"), str) and isinstance(e.get("bytes"), int)
+                and isinstance(e.get("sha256"), str) for e in entries):
             raise TypeError("files")
-    except (ValueError, KeyError, TypeError):
+    except (OSError, ValueError, KeyError, TypeError):
         for p in problems + ["changed: manifest.json (not a readable manifest)"]:
             print(p)
         return 1
+    files = {e["path"]: e for e in entries}
     for name, entry in sorted(files.items()):
         path = ROOT / name
         if not path.is_file():
@@ -72,7 +69,7 @@ def main():
             problems.append(f"not in the manifest: {name}")
     for p in problems:
         print(p)
-    print(f"checked {len(files) + 2} files of Gemini's version {version}, {len(problems)} problems")
+    print(f"checked {len(files) + len(RECORDED)} files of Gemini's version {version}, {len(problems)} problems")
     return 1 if problems else 0
 
 

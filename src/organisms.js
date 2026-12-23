@@ -1,10 +1,10 @@
-/* Layer 2: Pure Page-Level Rule Bricks (Functional Reducer Pattern) — v2
+/* Layer 2: Pure Page-Level Rule Bricks (Functional Reducer Pattern) — v2.3
  * CC0-1.0 · Zero dependencies · Zero DOM access
  * Small local browser rules inspired by MycoNet, Glion, and NeuroMod —
  * not the research models. Every rule is a pure function:
  *   (state, event) => { patch, directive, packet }
  */
-import { clamp, decodeSpore, VOICE_COUNT } from "./spore-store.js";
+import { clamp, createBaselineState, decodeSpore, VOICE_COUNT } from "./spore-store.js";
 
 // Pole coordinates for the 9 midpoint voices (I..IX): -1 stone/method, +1 garden/world
 export const VOICE_POLES = [
@@ -123,62 +123,149 @@ export function stepNeuroModBrick(state, event) {
   };
 }
 
+export function defaultDirectivesFor(s) {
+  const density = s.glion.densityOverride !== "auto"
+    ? s.glion.densityOverride
+    : (s.glion.gSlow >= 0.58 ? "deep" : (s.glion.eFast >= 0.68 ? "concise" : "balanced"));
+  return {
+    density,
+    nextDoorVoice: 1,
+    exploreMode: s.neuromod.phasic > s.neuromod.tonic,
+    myceliumSeed: deriveMyceliumSeed(s.myconet.conductance)
+  };
+}
+
 export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, stepGlionBrick, stepNeuroModBrick] }) {
   let state = store.load();
-  let lastDirectives = {
-    density: "balanced",
-    nextDoorVoice: 1,
-    exploreMode: false,
-    myceliumSeed: deriveMyceliumSeed(state.myconet.conductance)
-  };
+  let lastDirectives = defaultDirectivesFor(state);
+
+  function peekStorage() {
+    if (typeof store.peek !== "function") {
+      return { supported: false, ok: true, exists: false, state: null };
+    }
+    const snap = store.peek();
+    return { supported: true, ok: snap.ok === true, exists: snap.exists === true, state: snap.state || null };
+  }
+
+  function syncFromStorage(reason = "sync") {
+    const snap = peekStorage();
+    state = (snap.exists && snap.state) ? snap.state : createBaselineState();
+    lastDirectives = defaultDirectivesFor(state);
+    bus.recordPacket("Mycelia", "Society", `SYNC ${reason} enabled=${state.enabled}`);
+    bus.emit("STATE_CHANGED", { state, directives: lastDirectives });
+    return { state, directives: lastDirectives };
+  }
 
   function dispatch(event) {
-    if (event.type === "TOGGLE_SOCIETY") {
-      const wasEnabled = state.enabled;
-      const nextEnabled = Boolean(event.enabled);
-      state = { ...state, enabled: nextEnabled };
-      if (nextEnabled || wasEnabled) {
-        // Persist pause state if already opted in; still zero writes if never enabled
-        store.save(state);
-      }
-      bus.recordPacket("UI", "Society", nextEnabled ? "ENABLE opt-in" : "PAUSE");
-      bus.emit("STATE_CHANGED", { state, directives: lastDirectives });
+    if (!event || typeof event.type !== "string") {
       return { state, directives: lastDirectives };
+    }
+
+    if (event.type === "SYNC_FROM_STORAGE") {
+      return syncFromStorage(event.reason || "external");
+    }
+
+    if (event.type === "TOGGLE_SOCIETY") {
+      // Strict boolean true required to enable (REVIEW-v2.1)
+      const nextEnabled = event.enabled === true;
+      const snap = peekStorage();
+      let saved = false;
+
+      if (nextEnabled) {
+        const baseState = (snap.supported && snap.ok)
+          ? (snap.exists && snap.state ? snap.state : createBaselineState())
+          : state;
+        state = { ...baseState, enabled: true };
+        lastDirectives = defaultDirectivesFor(state);
+        saved = store.save(state);
+        bus.recordPacket("UI", "Society", "ENABLE opt-in");
+      } else {
+        // Re-read storage before persisting pause (claude-0108 #1):
+        // if another tab already forgot (or storage never existed), never write forgotten data back.
+        if (snap.supported && snap.ok) {
+          if (!snap.exists || !snap.state) {
+            state = createBaselineState();
+            lastDirectives = defaultDirectivesFor(state);
+            bus.recordPacket("Mycelia", "Society", "SYNC pre-pause honored external forget");
+            bus.emit("STATE_CHANGED", { state, directives: lastDirectives, saved: false });
+            return { state, directives: lastDirectives, saved: false };
+          }
+          const wasStoredEnabled = snap.state.enabled === true;
+          state = { ...snap.state, enabled: false };
+          lastDirectives = defaultDirectivesFor(state);
+          if (wasStoredEnabled) {
+            saved = store.save(state);
+          }
+        } else {
+          const wasEnabled = state.enabled;
+          state = { ...state, enabled: false };
+          lastDirectives = defaultDirectivesFor(state);
+          if (wasEnabled) {
+            saved = store.save(state);
+          }
+        }
+        bus.recordPacket("UI", "Society", "PAUSE");
+      }
+
+      bus.emit("STATE_CHANGED", { state, directives: lastDirectives, saved });
+      return { state, directives: lastDirectives, saved };
     }
 
     if (event.type === "RESET_SOCIETY") {
-      state = store.reset(); // enabled remains false (claude-0071 #2)
-      lastDirectives = {
-        density: "balanced",
-        nextDoorVoice: 1,
-        exploreMode: false,
-        myceliumSeed: deriveMyceliumSeed(state.myconet.conductance)
-      };
-      bus.recordPacket("Mycelia", "Society", "RESET cleared & off");
-      bus.emit("STATE_CHANGED", { state, directives: lastDirectives });
-      return { state, directives: lastDirectives };
+      const cleared = typeof store.clear === "function" ? store.clear() : (store.reset(), true);
+      state = createBaselineState(); // enabled remains false (claude-0071 #2)
+      lastDirectives = defaultDirectivesFor(state);
+      // Clear in-memory bus log on Forget (claude-0108 / REVIEW-v2.1 note 3)
+      if (typeof bus.clearPackets === "function") {
+        bus.clearPackets();
+      }
+      bus.emit("STATE_CHANGED", { state, directives: lastDirectives, cleared });
+      return { state, directives: lastDirectives, cleared };
     }
 
-    // Atomic in-memory + storage import (claude-0071 #3)
+    // Atomic in-memory + storage import with pre-save storage re-read (claude-0108 #1)
     if (event.type === "IMPORT_SPORE") {
       const imported = decodeSpore(event.raw);
-      const keepEnabled = event.enable === true ? true : state.enabled;
+      const snap = peekStorage();
+      let liveEnabled = state.enabled;
+      if (snap.supported && snap.ok) {
+        liveEnabled = Boolean(snap.exists && snap.state && snap.state.enabled === true);
+      }
+      const keepEnabled = event.enable === true ? true : liveEnabled;
       state = { ...imported, enabled: keepEnabled };
-      lastDirectives = {
-        ...lastDirectives,
-        myceliumSeed: deriveMyceliumSeed(state.myconet.conductance)
-      };
+      lastDirectives = defaultDirectivesFor(state);
+      let saved = false;
       if (state.enabled) {
-        store.save(state);
+        saved = store.save(state);
       }
       bus.recordPacket("MycoLink", "Mycelia", "IMPORT spore-v1");
-      bus.emit("STATE_CHANGED", { state, directives: lastDirectives });
-      return { state, directives: lastDirectives };
+      bus.emit("STATE_CHANGED", { state, directives: lastDirectives, saved });
+      return { state, directives: lastDirectives, saved };
     }
 
     if (!state.enabled) {
       return { state, directives: lastDirectives };
     }
+
+    // Re-read storage before mutating/saving to narrow cross-tab races (REVIEW-v2.1 #1)
+    const latest = peekStorage();
+    if (latest.supported && latest.ok) {
+      if (!latest.exists || !latest.state || latest.state.enabled !== true) {
+        // Another tab forgot or paused the layer; honor it instead of resurrecting stale state
+        state = (latest.exists && latest.state) ? latest.state : createBaselineState();
+        lastDirectives = defaultDirectivesFor(state);
+        bus.recordPacket("Mycelia", "Society", "SYNC pre-save honored external off/forget");
+        bus.emit("STATE_CHANGED", { state, directives: lastDirectives });
+        return { state, directives: lastDirectives };
+      }
+      // Adopt fresher state from another tab before applying this event
+      state = latest.state;
+    }
+
+    const isKnownBuiltIn =
+      event.type === "VOICE_INTERACT" ||
+      event.type === "AXIS_MOVED" ||
+      event.type === "CURIOSITY_PULSE";
 
     const eventTs = event.ts || Date.now();
     let nextState = { ...state, steps: state.steps + 1 };
@@ -186,19 +273,39 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
     if (event.type === "AXIS_MOVED") nextState.axis = clamp(Math.round(event.axis), 0, 100);
 
     const directives = { ...lastDirectives };
+    let anyBrickEffect = false;
+    const pendingPackets = [];
     for (const brick of bricks) {
       const res = brick(nextState, event);
-      if (res.patch) nextState = { ...nextState, ...res.patch };
-      if (res.directive) Object.assign(directives, res.directive);
-      if (res.packet) bus.recordPacket(res.packet.from, res.packet.to, res.packet.payload, eventTs);
+      if (res.patch) {
+        nextState = { ...nextState, ...res.patch };
+        anyBrickEffect = true;
+      }
+      if (res.directive) {
+        Object.assign(directives, res.directive);
+        anyBrickEffect = true;
+      }
+      if (res.packet) {
+        pendingPackets.push(res.packet);
+        anyBrickEffect = true;
+      }
+    }
+
+    // Ignore unknown event types without incrementing steps or writing storage (REVIEW-v2.1 note 6b)
+    if (!isKnownBuiltIn && !anyBrickEffect) {
+      return { state, directives: lastDirectives, saved: false };
+    }
+
+    for (const pkt of pendingPackets) {
+      bus.recordPacket(pkt.from, pkt.to, pkt.payload, eventTs);
     }
 
     nextState.lastTs = eventTs;
     state = nextState;
     lastDirectives = directives;
-    store.save(state);
-    bus.emit("STATE_CHANGED", { state, directives });
-    return { state, directives };
+    const saved = store.save(state);
+    bus.emit("STATE_CHANGED", { state, directives, saved });
+    return { state, directives, saved };
   }
 
   return {

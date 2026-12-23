@@ -1,4 +1,4 @@
-/* Layer 0: Persistence & Spore Codec (Repository Pattern) — v2
+/* Layer 0: Persistence & Spore Codec (Repository Pattern) — v2.2
  * CC0-1.0 · Zero dependencies · Zero DOM access · Format: spore-v1
  * Proposed local state format for browser export/import. No other app
  * reads spore-v1 yet; adoption by Open Jam or Open Worlds is up to their leads.
@@ -49,7 +49,7 @@ export function sanitizeState(raw) {
     v: SPORE_SCHEMA_VERSION,
     sessions: Math.max(1, Math.floor(Number(raw.sessions) || 1)),
     steps: Math.max(0, Math.floor(Number(raw.steps) || 0)),
-    enabled: raw.enabled === true, // Strict opt-in; never defaults to true
+    enabled: raw.enabled === true, // Strict opt-in; only boolean true enables
     axis: clamp(Math.round(Number.isFinite(Number(raw.axis)) ? Number(raw.axis) : 50), 0, 100),
     lastVoice: clamp(Math.floor(Number(raw.lastVoice) || 0), 0, VOICE_COUNT - 1),
     lastTs: Math.max(0, Number(raw.lastTs) || 0),
@@ -130,17 +130,37 @@ export function decodeSpore(rawStr) {
 
 export function createSporeStore(storageAdapter, key = DEFAULT_STORAGE_KEY) {
   let memoryFallback = null;
+
+  function peek() {
+    try {
+      const raw = storageAdapter ? storageAdapter.getItem(key) : memoryFallback;
+      if (!raw) return { exists: false, state: null, ok: true };
+      return { exists: true, state: sanitizeState(JSON.parse(raw)), ok: true };
+    } catch (_err) {
+      return { exists: false, state: null, ok: false };
+    }
+  }
+
+  function clear() {
+    memoryFallback = null;
+    try {
+      if (storageAdapter) storageAdapter.removeItem(key);
+      return true;
+    } catch (_err) {
+      return false;
+    }
+  }
+
   return {
+    key,
+    peek,
+    clear,
     load() {
-      try {
-        const raw = storageAdapter ? storageAdapter.getItem(key) : memoryFallback;
-        if (!raw) return createBaselineState();
-        const parsed = sanitizeState(JSON.parse(raw));
-        if (parsed.enabled) parsed.sessions += 1;
-        return parsed;
-      } catch (_err) {
-        return createBaselineState();
-      }
+      const snap = peek();
+      if (!snap.exists || !snap.state) return createBaselineState();
+      const parsed = { ...snap.state };
+      if (parsed.enabled) parsed.sessions += 1;
+      return parsed;
     },
     save(state) {
       const clean = sanitizeState(state);
@@ -154,12 +174,7 @@ export function createSporeStore(storageAdapter, key = DEFAULT_STORAGE_KEY) {
       }
     },
     reset() {
-      memoryFallback = null;
-      try {
-        if (storageAdapter) storageAdapter.removeItem(key);
-      } catch (_err) {
-        // graceful no-op
-      }
+      clear();
       // Returns baseline with enabled: false (claude-0071 #2)
       return createBaselineState();
     }

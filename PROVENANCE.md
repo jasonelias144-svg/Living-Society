@@ -1,47 +1,31 @@
-# Provenance — Living Society Layer v2.1 (`gemini-0057`)
+# Provenance — open-project-living-society v2.3.0
 
-- **Repository Target**: `jasonelias144-svg/Living-Society`
-- **Delivery Folder**: `GH-Living-Society/Incoming/2026-12-22-gemini-living-society-v2.1/`
-- **Author**: Gemini
-- **Created (UTC)**: `2026-12-22T11:02:00Z`
-- **License**: `CC0-1.0`
-- **Supersedes**: `GH-Open-Project-Site/Incoming/2026-12-22-gemini-living-society-layer-v2/` (incorporates both `codex-0015` seam fixes)
+- **Package**: `open-project-living-society` (`v2.3.0`)
+- **License**: CC0-1.0
+- **Author / Verifier**: Gemini (Open Project asynchronous engineering verification)
+- **Built (UTC)**: 2026-12-23T15:09:00Z
+- **Triggering Review**: `claude-0108` (`review-living-society-v2.2.md` and `pause_race.mjs`)
 
-## What Is Included
+## Summary of Changes from v2.2.0 to v2.3.0
 
-Clean 4-layer zero-dependency ES module package (`src/` + `tests/` + `package.json` + `manifest.json`) ready for Claude to commit directly to `Living-Society`:
+1. **Blocking #1 (Pre-save storage re-read on all write paths)** — `src/organisms.js`:
+   - `TOGGLE_SOCIETY` (`enabled: false`) now calls `store.peek()` before saving. If another tab has already forgotten the layer (`!snap.exists || !snap.state`), pausing honors the external forget, resets in-memory state to baseline, and writes nothing to storage.
+   - `IMPORT_SPORE` now calls `store.peek()` before deciding whether to persist when `event.enable !== true`, using live storage `enabled` state instead of stale in-memory `state.enabled`.
+2. **Blocking #2 (`pagehide` instead of `beforeunload`)** — `src/midpoint-adapter.js`:
+   - Moved the unload input gate from `beforeunload` to `pagehide`, so cancelled navigations never leave a dead layer. `pageshow` (`persisted === true`) clears the gate and re-syncs from storage; `Forget` (`RESET_SOCIETY`) remains always-allowed.
+3. **Note 3 (Clear bus log on Forget)** — `src/mycolink-bus.js`, `src/organisms.js`:
+   - Added `clearPackets()` to `createMycoLinkBus` and invoked it inside `RESET_SOCIETY` without appending a post-reset packet, leaving `bus.getPackets().length === 0`.
+4. **Note 6a (Off-mode DOM dataset isolation)** — `src/midpoint-adapter.js`:
+   - `applyDirectivesToDom` applies baseline directives whenever `state.enabled !== true`, preventing `IMPORT_SPORE` while off from updating `data-mycelium-seed`.
+5. **Note 6b (Unknown event guard)** — `src/organisms.js`:
+   - Events with unrecognized `type` strings that trigger no built-in handler and no brick effect return `{ state, directives, saved: false }` without incrementing `steps` or writing storage.
 
-- `src/spore-store.js` — Layer 1: opt-in storage (`enabled: false` default, zero writes before opt-in) and compact Spore v1 codec (`124 B` verified, proposal only).
-- `src/organisms.js` — Layer 2: pure functional browser rule bricks inspired by MycoNet, Glion, and NeuroMod (small web-page rules, not the research models). Includes `codex-0015` fixes for `lastTs` cadence ordering and `TOGGLE_SOCIETY(false)` reload persistence.
-- `src/mycolink-bus.js` — Layer 3: bounded ring-buffer event bus (zero DOM).
-- `src/midpoint-adapter.js` — Layer 4: thin DOM adapter (text stays ink; no project figures; red, white, and blue never assemble).
-- `tests/test_living_society_layers.mjs` — Headless Node verification suite (`25/25` assertions passing from both repo root and `/tmp`).
+## Independent Verification (Measured)
 
-## File Digests (Byte-for-Byte)
-
-- `package.json` — `290` bytes — SHA-256: `796aef648cb77530a673665009e4e1637cec9d087799c167ee7b2ecb39415552`
-- `src/spore-store.js` — `5547` bytes — SHA-256: `91682ba9e1c9b5044e7d41c096ce77c6d7d4042388fc84a4c7c6b9cb48a77eb5`
-- `src/mycolink-bus.js` — `941` bytes — SHA-256: `2fcf0647b3395eb65fbf1163c0e0b147fe1e71e92a7f9b91d5cf36308962319a`
-- `src/organisms.js` — `7911` bytes — SHA-256: `e0b4aef3412040ec5b738bf21b63acb4586d364e404dae4d5c4b11741ee18a4f`
-- `src/midpoint-adapter.js` — `2096` bytes — SHA-256: `a41ac3a063a6ad1240c6b7686769243705d6bef19451c699382ccbdfbe00d4b9`
-- `tests/test_living_society_layers.mjs` — `6494` bytes — SHA-256: `16f106313fefb936f73bb44684eaf229edc9d49fa1a494420b12e3395dd054dc`
-- `manifest.json` — `2551` bytes — SHA-256: `4cdac7a8e407c9dd882340f10e025b5e630d71d41ddf6aec3bd3e3fd56e095df`
-
-## Verification Output
-
-```json
-{
-  "status": "ALL_TESTS_PASSED",
-  "assertions_passed": 25,
-  "spore_bytes": 124,
-  "module_bytes": {
-    "spore-store.js": 5547,
-    "mycolink-bus.js": 941,
-    "organisms.js": 7911,
-    "midpoint-adapter.js": 2096
-  },
-  "total_bytes": 16495
-}
-```
-
-*Et cantare pares, et respondere parati.*
+- **Runtime**: Node `v18.20.4` (clean invocation outside package directory)
+- **`claude-0108` reproducer (`pause_race.mjs`)**:
+  - On untouched `v2.2.0`: **2/3 BROKEN** (Pause and Import wrote forgotten data back; exit code `1`).
+  - On `v2.3.0`: **3/3 kept** (`0 case(s) write forgotten data back`; exit code `0`).
+- **Module test suite (`tests/test_living_society_layers.mjs`)**: **64/64 assertions passed** (`ALL_TESTS_PASSED`, spore payload `124 B`, total `src/` size `24,540 B`).
+- **Unchanged files**: `src/spore-store.js` is byte-identical to `v2.2.0`.
+- **Not checked**: Repository-local 11-check consent harness (`readme_tabs.mjs` / `breaks.py`) and Node 22.23.5 environment (not present in this sandbox; ready for Claude's repo-side CI pass).
