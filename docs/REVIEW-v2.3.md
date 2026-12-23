@@ -86,9 +86,10 @@ and 6):
   - the example's own mark for an import held only in its tab, as its
     `render` would show it: set unless the layer saved the import, so also
     when the browser won't store an import that turns the layer on, or one
-    made while on; not set for an import that turns it on or one made while
-    on, nor, with nothing held, by a malformed code or an import ignored
-    during unload; unchanged by a malformed code after a held import; and
+    made while on; not set for an import the layer stores, whether it turns
+    the layer on or comes while it is on, nor, with nothing held, by a
+    malformed code or an import ignored during unload; unchanged by a
+    malformed code after a held import; and
     cleared by the next change, including the visitor's own Turn on and
     Forget, a change from another tab that turns the layer on or leaves this
     tab off, and a restore from the back-and-forward cache; and the page's
@@ -219,5 +220,6 @@ None blocks this version.
   would show and counts its calls, not a real page's view, and don't
   exercise its check of `cleared`; the second review of version 2.3 and the
   third review of the README notes saw both work in Chromium, and the review
-  of the notes that followed ran each of the newest cases there.
+  of the notes that followed ran the newest cases there, except the last
+  added (another tab's change leaving this tab off), which runs only in Node.
 - What the rules feel like to a visitor.
