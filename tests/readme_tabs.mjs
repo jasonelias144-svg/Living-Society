@@ -39,11 +39,11 @@ const block = readme.slice(open + 6, readme.indexOf("\n```", open));
 // the tests check what the page shows, not only the flag.
 const RENDER = "function render(state) { /* update the page's view of what is kept, from state; if heldImport, mark it not kept */ }";
 if (block.split(RENDER).length !== 2) throw new Error("the README's render stub changed; update tests/readme_tabs.mjs");
-const body = block.replace(RENDER, "function render(state) { __shown.held = heldImport; }")
+const body = block.replace(RENDER, "function render(state) { __shown.held = heldImport; __shown.renders += 1; }")
   .split("\n").filter((l) => !l.startsWith("import ")).join("\n");
 const makePage = new Function("attachLivingSocietyToMidpoint", "DEFAULT_STORAGE_KEY", "window", "document", "location",
-  "const __shown = { held: false };\n" + body +
-  "\nreturn { society, turnOn, pause, forget, importCode, exportCode, held: () => __shown.held };");
+  "const __shown = { held: false, renders: 0 };\n" + body +
+  "\nreturn { society, turnOn, pause, forget, importCode, exportCode, held: () => __shown.held, renders: () => __shown.renders };");
 
 function sharedStorage() {
   const map = new Map();
@@ -415,12 +415,43 @@ scenario("a held import's mark clears when the visitor forgets", (sh) => {
   return { ok: held === true && A.page.held() === false && sh.stored() === null, note: `held=${held}, after Forget=${A.page.held()}; stored=${show(sh.stored())}` };
 });
 
-scenario("an import that turns the layer on stays marked held when the browser won't store it", (sh) => {
+scenario("an import that turns the layer on is marked held when the browser won't store it", (sh) => {
   const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
   Z.page.forget(); sh.tabs.delete(Z);
   const A = openTab(sh, "A"); A.storage.setItem = () => { throw new Error("quota"); };
   A.page.importCode(code, true); const held = A.page.held();
   return { ok: held === true && sh.stored() === null, note: `held=${held}; stored=${show(sh.stored())}` };
+});
+
+scenario("the example shows what is kept as soon as the page opens", (sh) => {
+  const A = openTab(sh, "A");
+  return { ok: A.page.renders() === 1 && A.page.held() === false, note: `renders on opening=${A.page.renders()}; held=${A.page.held()}` };
+});
+
+scenario("with nothing held, a malformed code or an import ignored during unload leaves the mark unset", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.importCode("not a code", false); const afterMalformed = A.page.held();
+  A.hide(false); A.page.importCode(code, false); const afterIgnored = A.page.held();
+  return { ok: afterMalformed === false && afterIgnored === false && !A.on() && sh.stored() === null,
+    note: `held after a malformed code=${afterMalformed}, after an import during unload=${afterIgnored}; stored=${show(sh.stored())}` };
+});
+
+scenario("a held import's mark clears when the page is restored from the back-and-forward cache", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.importCode(code, false); const held = A.page.held();
+  A.hide(true); A.show(true);
+  return { ok: held === true && A.page.held() === false, note: `held=${held}, after the restore=${A.page.held()}` };
+});
+
+scenario("an import made while on that the browser won't store is marked held", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.turnOn(); const before = JSON.stringify(sh.stored());
+  A.storage.setItem = () => { throw new Error("quota"); };
+  A.page.importCode(code, false); const held = A.page.held();
+  return { ok: held === true && JSON.stringify(sh.stored()) === before, note: `held=${held}; stored unchanged=${JSON.stringify(sh.stored()) === before}` };
 });
 
 scenario("the example never reloads a page", (sh) => {
