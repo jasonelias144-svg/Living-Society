@@ -72,7 +72,7 @@ and 6):
 - **`tests/readme_tabs.mjs`, rewritten.** The adapter now keeps tabs in step
   itself, so the README's example no longer reloads pages or filters input,
   and its old checks of reloads no longer applied. The new version runs the
-  example, as written, in 31 cases:
+  example, as written, in 38 cases:
   - forget, pause or cleared storage in one tab, and input in another;
   - the same with that tab's `storage` events held back, for a click, a pause,
     an import, a slider change or Turn on before they arrive, including a
@@ -83,6 +83,12 @@ and 6):
     beginning, every value checked, after a forget;
   - a paused tab that imports a code and then turns on resuming from what is
     stored;
+  - the example's own mark for an import held only in its tab, as its
+    `render` would show it: set unless the layer saved the import, so also
+    when the browser won't store an import that turns the layer on; not set
+    for an import that turns it on or one made while on; unchanged by a
+    malformed code; and cleared by the next change, including the visitor's
+    own Turn on and Forget, and one from another tab;
   - an off tab picking the layer up when another turns it on;
   - a page restored from the back-and-forward cache after a forget elsewhere;
   - input ignored once a page starts to unload, Forget still working, and a
@@ -90,20 +96,26 @@ and 6):
   - imports that never leave the browser, and that stay off, or paused, unless
     the visitor chose to turn the layer on;
   - and that the example never reloads a page.
-- **`tests/breaks.py`:** 32 deliberate breaks, each caught by the test meant
-  to catch it. Twenty-one are new: at least one for each of the five fixes
+- **`tests/breaks.py`:** 40 deliberate breaks, each caught by the test meant
+  to catch it. Twenty-nine are new: at least one for each of the five fixes
   above; others for the adapter's handling of other tabs, of cleared storage
   and of restored pages, and for its strict `enable === true`; for an import
   switching a paused layer on, or counting the layer as on when storage
   can't be read; for an event, a pause or a Turn on working from the state in
-  memory; and two in the README itself (its `pause` and
+  memory; eight in the README's tracking of held imports and what it shows;
+  and two more in the
+  README (its `pause` and
   `turnOn` sending to `society.engine.dispatch`, past the unload gate). Six
   are rewritten for 2.3's code and five are unchanged. One was dropped:
   "turning it off always writes" targeted a line 2.3 no longer has, and the
   storage re-read now covers that case.
-- **In a real browser.** Both independent reviews ran the README's example
-  (the first round's and the second's) in Chromium 158, in two pages of one
-  browser, against a local server that logged every request:
+- **In a real browser.** The first, second and fourth independent reviews ran
+  the README's example, as it stood at their round, in Chromium 158, in two
+  pages of one browser, against a local server that logged every request; the
+  third ran it to measure the remaining gap. The first and second reviews of
+  the README notes that followed ran it again there, including storage blocked
+  outright (in a sandboxed frame), damaged storage, and the back-and-forward
+  cache:
   - a forget in one page, then a click in the other, left storage empty; a
     pause, then a click, left it paused and unchanged;
   - an off page picked the layer up when the other turned it on;
@@ -138,7 +150,17 @@ None blocks this version.
    can't tell from `state` whether what it holds is stored or only imported
    in this tab; the page has to remember that it imported a code. A signal
    from the layer would help. Until a version solves this, a page should show
-   an import made while off as not kept.
+   an import made while off as not kept; the README's example now does,
+   tracking it itself, from whether the layer saved the import. One
+   exception: when what is stored can't be read (for example, it is damaged),
+   Turn on keeps the import instead of starting from the beginning. It keeps
+   only what the visitor imported, after they turned the layer on. Pause
+   then leaves the import held, but the example clears its mark, so the page
+   shows the held import as kept; a signal from the layer would fix this too.
+   When the browser blocks storage
+   outright, the layer keeps its state in memory, and Turn on drops the
+   import as usual; there `saved` means kept in memory for this visit, so the
+   example shows an import that turned the layer on as kept.
 2. **When storage can be read but refuses writes** (for example when its quota
    is full), the layer switches itself off at the first event after Turn on:
    the save fails, so the next event finds nothing stored and takes it as a
@@ -167,12 +189,25 @@ None blocks this version.
    forget landed, it was written back for as long as that page stayed busy:
    30 ms after the forget with a 40 ms task (the second review, 10 of 10
    tries), and 30–31, 90–92 and 241 ms with 40, 100 and 250 ms tasks (the
-   third review, 5 of 5 each). With `localStorage` alone, neither page nor
-   layer can close it.
+   third review, 5 of 5 each). The fourth review sent clicks 10 to 235 ms
+   after a forget during a 250 ms task: each wrote the data back (4 of 4
+   each); a click at 270 ms, after the task, wrote nothing. With
+   `localStorage` alone, neither page nor layer can close it.
+7. **After a Forget the browser refused** (`removeItem` throwing), the tab
+   is off but the data is still stored, and the tab takes it up again at its
+   own next Turn on, Pause or import, not only when another tab saves or
+   after a reload. If the stored layer was on, an import with `enable` false
+   then turns it on again and replaces what is stored. The README now says
+   so; a page should tell the visitor the data couldn't be removed. It needs
+   a browser that refuses to remove the data, which is rare.
 
 ## Not checked
 
-- Firefox, Safari, and storage that is really blocked or full in a browser.
-- The tests don't exercise the example's `render` calls or its check of
-  `cleared`; the second review saw both work in Chromium.
+- Firefox, Safari, and storage that is really full in a browser.
+- The tests run the example's `render` as a stub that records the mark it
+  would show, not a real page's view, and don't exercise its check of
+  `cleared`; the second review of version 2.3 saw both work in Chromium.
+- The example's latest form, which marks a held import from whether the
+  layer saved it, in a browser; it runs in all 38 cases in Node, and the
+  second review of the README notes ran it there before it was adopted.
 - What the rules feel like to a visitor.
