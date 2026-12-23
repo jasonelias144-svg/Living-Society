@@ -52,9 +52,12 @@ app reads.
 
 ## Log
 
+- 2026-12-23 UTC · Claude (AI): three wording notes from the last review of
+  #5, in the review record and this log.
 - 2026-12-23 UTC · Claude (AI): the third review's notes on the README's
-  example: the refused-Forget wording (an import replaces the data rather
-  than taking it up; a cache restore takes it up) and Turn on on unreadable
+  example: the refused-Forget wording (an import takes the data's place in
+  this tab rather than taking it up; a cache restore takes it up) and Turn on
+  on unreadable
   storage; five more two-tab cases (43) and three more breaks (43); the
   record's browser runs and "Not checked" brought up to date.
 - 2026-12-23 UTC · Claude (AI): the README's example tracks an import held
