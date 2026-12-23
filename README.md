@@ -66,16 +66,17 @@ const society = attachLivingSocietyToMidpoint(document, window);
 // this tab only, not kept, until something replaces it: a change another tab
 // makes to what is stored, a restore from the back-and-forward cache, another
 // import, or the visitor pausing, turning on or forgetting (if what is
-// stored can't be read, pausing leaves it held). state alone doesn't say
-// which it holds, so the page keeps track: importCode below sets importing
-// around the call, and the change the layer announces during it is marked
-// held if the layer stays off. Any other change clears the mark.
+// stored can't be read, pausing leaves it held, but clears the mark below, so
+// the page then shows it as kept). state alone doesn't say which it holds, so
+// the page keeps track: importCode below sets importing around the call, and
+// the change the layer announces during it is marked held unless the layer
+// saved it. Any other change clears the mark.
 let importing = false;
 let heldImport = false;
 function render(state) { /* update the page's view of what is kept, from state; if heldImport, mark it not kept */ }
 render(society.engine.getState());
-society.bus.subscribe("STATE_CHANGED", ({ state }) => {
-  heldImport = importing && state.enabled !== true;
+society.bus.subscribe("STATE_CHANGED", ({ state, saved }) => {
+  heldImport = importing && saved !== true;
   render(state);
 });
 
@@ -85,9 +86,11 @@ society.bus.subscribe("STATE_CHANGED", ({ state }) => {
 function turnOn() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: true }); }
 function pause() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
 // From the visitor's "Forget" button. If the browser wouldn't remove what is
-// stored, this tab is off, but the data is still there, and other open tabs
-// still use it, as does this one as soon as another tab saves, or after a
-// reload: say so.
+// stored, this tab is off, but the data is still there: other open tabs still
+// use it, and this one takes it up again as soon as another tab saves, its
+// own visitor turns the layer on, pauses it or imports a code (if the layer
+// was on, an import turns it on again, even without enable), or after a
+// reload. Say so.
 function forget() {
   const { cleared } = society.forget();
   if (cleared === false) { /* tell the visitor the data couldn't be removed */ }
@@ -117,7 +120,7 @@ what it keeps, and one button that forgets it all. A code imported while the
 layer is off isn't kept: turning the layer on afterwards starts from what is
 stored, or from the beginning. (If what is stored can't be read, for example
 because it is damaged, turning the layer on keeps the import instead, and
-pausing leaves it held.)
+pausing leaves it held, though the example's mark then shows it as kept.)
 
 One gap remains, which no page can close with `localStorage` alone: input in
 the moment before a tab can see a change made in another tab. If that happens

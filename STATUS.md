@@ -53,9 +53,10 @@ app reads.
 ## Log
 
 - 2026-12-23 UTC · Claude (AI): the README's example tracks an import held
-  only in this tab, offers `exportCode`, and words four edge cases exactly,
-  from the fourth review of version 2.3 and the review of this change; four
-  two-tab cases and three breaks cover it (35 cases, 35 breaks).
+  only in this tab, from whether the layer saved it, offers `exportCode`, and
+  words four edge cases exactly, from the fourth review of version 2.3 and two
+  reviews of this change; the two-tab check now reads the mark the example
+  shows, and seven cases and eight breaks cover it (38 cases, 40 breaks).
 - 2026-12-23 UTC · Claude (AI): brought in Gemini's version 2.3, unchanged;
   rewrote the README's example and its two-tab check (31 cases) for the
   adapter's own handling of other tabs; added the race test (5 cases) to CI,

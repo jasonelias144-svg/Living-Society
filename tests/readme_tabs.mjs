@@ -35,10 +35,15 @@ import { DEFAULT_STORAGE_KEY, createBaselineState } from "../src/spore-store.js"
 const readme = fs.readFileSync(new URL("../README.md", import.meta.url), "utf8");
 const open = readme.indexOf("```js\n");
 const block = readme.slice(open + 6, readme.indexOf("\n```", open));
-const body = block
+// The example's render is a stub; here it records the mark it would show, so
+// the tests check what the page shows, not only the flag.
+const RENDER = "function render(state) { /* update the page's view of what is kept, from state; if heldImport, mark it not kept */ }";
+if (block.split(RENDER).length !== 2) throw new Error("the README's render stub changed; update tests/readme_tabs.mjs");
+const body = block.replace(RENDER, "function render(state) { __shown.held = heldImport; }")
   .split("\n").filter((l) => !l.startsWith("import ")).join("\n");
 const makePage = new Function("attachLivingSocietyToMidpoint", "DEFAULT_STORAGE_KEY", "window", "document", "location",
-  body + "\nreturn { society, turnOn, pause, forget, importCode, exportCode, held: () => heldImport };");
+  "const __shown = { held: false };\n" + body +
+  "\nreturn { society, turnOn, pause, forget, importCode, exportCode, held: () => __shown.held };");
 
 function sharedStorage() {
   const map = new Map();
@@ -392,6 +397,30 @@ scenario("a held import's mark clears when another tab changes what is stored", 
   A.page.importCode(code, false); const held = A.page.held();
   B.page.turnOn();
   return { ok: held === true && A.page.held() === false && A.on(), note: `held=${held}, after B turns on=${A.page.held()}; A on=${A.on()}` };
+});
+
+scenario("a held import's mark clears when the visitor turns the layer on", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.importCode(code, false); const held = A.page.held();
+  A.page.turnOn();
+  return { ok: held === true && A.page.held() === false && A.on(), note: `held=${held}, after Turn on=${A.page.held()}; A on=${A.on()}` };
+});
+
+scenario("a held import's mark clears when the visitor forgets", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.importCode(code, false); const held = A.page.held();
+  A.page.forget();
+  return { ok: held === true && A.page.held() === false && sh.stored() === null, note: `held=${held}, after Forget=${A.page.held()}; stored=${show(sh.stored())}` };
+});
+
+scenario("an import that turns the layer on stays marked held when the browser won't store it", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.storage.setItem = () => { throw new Error("quota"); };
+  A.page.importCode(code, true); const held = A.page.held();
+  return { ok: held === true && sh.stored() === null, note: `held=${held}; stored=${show(sh.stored())}` };
 });
 
 scenario("the example never reloads a page", (sh) => {

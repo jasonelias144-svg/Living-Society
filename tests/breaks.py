@@ -11,7 +11,7 @@ nonzero if a break goes unnoticed, if an edit no longer applies, or if the
 unchanged copy fails any of the four tests.
 
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
-version 2.3, with twenty-one new breaks, 2026-12-23.
+version 2.3, with twenty-nine new breaks, 2026-12-23.
 """
 import shutil
 import subprocess
@@ -139,17 +139,37 @@ BREAKS = [
      "          ? (snap.exists && snap.state ? (snap.state.enabled ? snap.state : state) : createBaselineState())",
      TABS, "it resumes from what is stored"),
     ("the README's page never clears its mark for a held import", "README.md",
-     "  heldImport = importing && state.enabled !== true;",
-     "  heldImport = heldImport || (importing && state.enabled !== true);",
+     "  heldImport = importing && saved !== true;",
+     "  heldImport = heldImport || (importing && saved !== true);",
      TABS, "clears the mark at the next change"),
     ("the README's page marks every import as held", "README.md",
-     "  heldImport = importing && state.enabled !== true;",
+     "  heldImport = importing && saved !== true;",
      "  heldImport = importing;",
      TABS, "isn't marked held"),
     ("the README's page leaves its import flag set after a malformed code", "README.md",
      "  } catch (_e) { /* tell the visitor the code wasn't read */ } finally {\n    importing = false;\n  }",
      "    importing = false;\n  } catch (_e) { /* tell the visitor the code wasn't read */ }",
      TABS, "a malformed code after a held import"),
+    ("the README's page marks an import from whether the layer is on, not whether it was saved", "README.md",
+     "  heldImport = importing && saved !== true;",
+     "  heldImport = importing && state.enabled !== true;",
+     TABS, "the browser won't store it"),
+    ("the README's page shows the mark before updating it", "README.md",
+     "  heldImport = importing && saved !== true;\n  render(state);",
+     "  render(state);\n  heldImport = importing && saved !== true;",
+     TABS, "marks an import made while off as held"),
+    ("the README's page never shows a change", "README.md",
+     "  heldImport = importing && saved !== true;\n  render(state);",
+     "  heldImport = importing && saved !== true;",
+     TABS, "marks an import made while off as held"),
+    ("the README's page keeps its mark until the layer saves something", "README.md",
+     "  heldImport = importing && saved !== true;",
+     "  heldImport = importing ? saved !== true : heldImport && saved !== true;",
+     TABS, "when the visitor forgets"),
+    ("the README's page keeps its mark through a change that saves", "README.md",
+     "  heldImport = importing && saved !== true;",
+     "  heldImport = importing ? saved !== true : heldImport && saved === true;",
+     TABS, "when the visitor turns the layer on"),
     ("the page ignores storage being cleared", ADAPTER,
      "if (ev && ev.key !== null && ev.key !== undefined && ev.key !== storageKey) return;",
      "if (ev && ev.key !== storageKey) return;",
