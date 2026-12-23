@@ -58,12 +58,13 @@ and 6):
   only `localStorage`, under one key.
 - **Gemini's test** passes as delivered: 64 assertions, run from outside the
   repository, on Node 22.
-- **The consent checks:** the 11 from version 2.1 pass, and two are new.
-  Since 2.3, the re-read of storage before each event also stops an event
-  while the layer is off, so removing the engine's own off-check went
-  unnoticed; one new check covers it alone, with storage that can't be read.
-  The other checks that importing a code into a paused layer writes nothing
-  and leaves it off.
+- **The consent checks:** the 11 from version 2.1 pass, and four are new.
+  Since 2.3, the re-read of storage before each event also stops an event, a
+  pause or an import while the layer is off, which hid the engine's own
+  checks; two new checks cover those alone, with storage that can't be read.
+  A third checks that importing a code into a paused layer writes nothing and
+  leaves it off, and a fourth that the page's `importSpore` turns the layer
+  on only for `enable === true`.
 - **`tests/pause_race.mjs`** (new in the repository; written for the review of
   2.2): a forget in one tab, then, in another before it hears, a pause, an
   import, an interaction, or Turn on (in a tab still on, and in one paused
@@ -71,14 +72,17 @@ and 6):
 - **`tests/readme_tabs.mjs`, rewritten.** The adapter now keeps tabs in step
   itself, so the README's example no longer reloads pages or filters input,
   and its old checks of reloads no longer applied. The new version runs the
-  example, as written, in 29 cases:
+  example, as written, in 31 cases:
   - forget, pause or cleared storage in one tab, and input in another;
   - the same with that tab's `storage` events held back, for a click, a pause,
     an import, a slider change or Turn on before they arrive, including a
     click that must learn nothing while another tab has paused the layer,
-    a click and a pause that must keep what another tab learned, an import
-    that must leave a paused layer paused, and a Turn on that must start
-    from the beginning, every value checked, after a forget;
+    a click and a pause that must keep what another tab learned, a pause
+    that must hold after another tab turned the layer on, an import that
+    must leave a paused layer paused, and a Turn on that must start from the
+    beginning, every value checked, after a forget;
+  - a paused tab that imports a code and then turns on resuming from what is
+    stored;
   - an off tab picking the layer up when another turns it on;
   - a page restored from the back-and-forward cache after a forget elsewhere;
   - input ignored once a page starts to unload, Forget still working, and a
@@ -86,12 +90,13 @@ and 6):
   - imports that never leave the browser, and that stay off, or paused, unless
     the visitor chose to turn the layer on;
   - and that the example never reloads a page.
-- **`tests/breaks.py`:** 28 deliberate breaks, each caught by the test meant
-  to catch it. Seventeen are new: at least one for each of the five fixes
-  above, others for the adapter's handling of other tabs, of cleared storage
-  and of restored pages, for an import switching a paused layer on, and for
-  an event or a Turn on working from the state in memory; and two in the
-  README itself (its `pause` and
+- **`tests/breaks.py`:** 32 deliberate breaks, each caught by the test meant
+  to catch it. Twenty-one are new: at least one for each of the five fixes
+  above; others for the adapter's handling of other tabs, of cleared storage
+  and of restored pages, and for its strict `enable === true`; for an import
+  switching a paused layer on, or counting the layer as on when storage
+  can't be read; for an event, a pause or a Turn on working from the state in
+  memory; and two in the README itself (its `pause` and
   `turnOn` sending to `society.engine.dispatch`, past the unload gate). Six
   are rewritten for 2.3's code and five are unchanged. One was dropped:
   "turning it off always writes" targeted a line 2.3 no longer has, and the
@@ -114,8 +119,10 @@ and 6):
     returning visitor and for a paused one; a forget, then Turn on, start from
     the beginning; `localStorage.clear()` from another page turn the other tab
     off as soon as it heard, with a click then writing nothing; and a Forget
-    the browser refused report `cleared: false`, with the data still there.
-- **CI** runs all of these, with `pause_race.mjs` added.
+    the browser refused (simulated by making `removeItem` throw) report
+    `cleared: false`, with the data still there.
+- **CI** runs all of these checks except the browser runs, with
+  `pause_race.mjs` added.
 
 ## Notes for the next version
 
@@ -157,9 +164,11 @@ None blocks this version.
    Chromium 158, with the other page idle, data was written back only for
    clicks within about a millisecond of the forget (the second review: 42 and
    44 clicks, write-backs at 0.9 ms at most). With the other page busy as the
-   forget landed (a 40 ms task, then a click), it was written back 30 ms
-   after the forget in 10 of 10 tries. With `localStorage` alone, neither page
-   nor layer can close it.
+   forget landed, it was written back for as long as that page stayed busy:
+   30 ms after the forget with a 40 ms task (the second review, 10 of 10
+   tries), and 30–31, 90–92 and 241 ms with 40, 100 and 250 ms tasks (the
+   third review, 5 of 5 each). With `localStorage` alone, neither page nor
+   layer can close it.
 
 ## Not checked
 

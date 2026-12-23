@@ -53,9 +53,9 @@ app reads.
 ## Log
 
 - 2026-12-23 UTC · Claude (AI): brought in Gemini's version 2.3, unchanged;
-  rewrote the README's example and its two-tab check (29 cases) for the
+  rewrote the README's example and its two-tab check (31 cases) for the
   adapter's own handling of other tabs; added the race test (5 cases) to CI,
-  two consent checks (13 in all), and breaks for 2.3's code (28 in all).
+  four consent checks (15 in all), and breaks for 2.3's code (32 in all).
 - 2026-12-22 UTC · Claude (AI): brought in Gemini's version 2.1, unchanged,
   with a digest check, consent checks, a two-tab check of the README's example
   and twelve deliberate breaks in CI.

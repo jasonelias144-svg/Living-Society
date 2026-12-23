@@ -200,6 +200,25 @@ check("when stored data can't be read, events while off still write nothing", ()
   assert.equal(e.getState().steps, 0);
 });
 
+check("when stored data can't be read, a pause and an import while off write nothing and leave it off", () => {
+  const s = countingStorage();
+  s.getItem = () => { throw new Error("blocked"); };
+  const e = engineWith(s);
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()) });
+  assert.equal(s.log.set, 0);
+  assert.equal(e.getState().enabled, false);
+});
+
+check("the page's importSpore turns the layer on only for enable === true", () => {
+  const s = countingStorage();
+  const { doc, win } = fakePage(s);
+  const api = attachLivingSocietyToMidpoint(doc, win);
+  for (const enable of ["true", "false", 1, {}]) api.importSpore(encodeSpore(createBaselineState()), { enable });
+  assert.equal(s.log.set, 0);
+  assert.equal(api.engine.getState().enabled, false);
+});
+
 check("an adapter whose storage throws still loads, off", () => {
   const { doc } = fakePage(null);
   const win = {};

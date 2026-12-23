@@ -11,7 +11,7 @@ nonzero if a break goes unnoticed, if an edit no longer applies, or if the
 unchanged copy fails any of the four tests.
 
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
-version 2.3, with seventeen new breaks, 2026-12-23.
+version 2.3, with twenty-one new breaks, 2026-12-23.
 """
 import shutil
 import subprocess
@@ -125,6 +125,19 @@ BREAKS = [
     ("an event works on the state in memory, not the newer stored one", ENGINE,
      "      state = latest.state;\n", "",
      TABS, "A clicks; what B learned is kept"),
+    ("a pause decides whether to save from memory, not from storage", ENGINE,
+     "const wasStoredEnabled = snap.state.enabled === true;", "const wasStoredEnabled = state.enabled === true;",
+     TABS, "A presses Pause before its storage event arrives"),
+    ("an import counts the layer as on when storage can't be read", ENGINE,
+     "      let liveEnabled = state.enabled;", "      let liveEnabled = true;",
+     CONSENT, "a pause and an import while off write nothing"),
+    ("the page's importSpore turns the layer on for any truthy enable", ADAPTER,
+     "enable: importOpts.enable === true }", "enable: Boolean(importOpts.enable) }",
+     CONSENT, "only for enable === true"),
+    ("Turn on keeps the state in memory when a paused state is stored", ENGINE,
+     "          ? (snap.exists && snap.state ? snap.state : createBaselineState())",
+     "          ? (snap.exists && snap.state ? (snap.state.enabled ? snap.state : state) : createBaselineState())",
+     TABS, "it resumes from what is stored"),
     ("the page ignores storage being cleared", ADAPTER,
      "if (ev && ev.key !== null && ev.key !== undefined && ev.key !== storageKey) return;",
      "if (ev && ev.key !== storageKey) return;",

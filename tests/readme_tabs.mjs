@@ -14,8 +14,8 @@
  * (never the one that wrote, and not for a write that changes nothing, as in
  * browsers). It is delivered inside the writing call, unless a scenario holds
  * a tab's events back to act before they arrive; a read of storage always
- * sees the latest write, which a browser may not do for a few milliseconds
- * (see docs/REVIEW-v2.3.md). Input is a click on a voice or on Forget, a
+ * sees the latest write, which a browser may not do for a moment, or for as
+ * long as the page is busy (see docs/REVIEW-v2.3.md). Input is a click on a voice or on Forget, a
  * slider change, or an import form's submit; each goes to the page's window
  * listeners registered for the capture phase, then to the control's own
  * handler, then to window listeners for the bubble phase. A submit that no
@@ -217,8 +217,8 @@ scenario("both on; A pauses; B clicks before its storage event arrives, and lear
   const A = openTab(sh, "A"); A.page.turnOn(); A.click();
   const B = openTab(sh, "B"); B.click(); B.hold();
   A.page.pause(); const paused = sh.stored()?.steps;
-  B.click(); B.deliver(); B.click();
-  return { ok: sh.stored()?.enabled === false && sh.stored()?.steps === paused && !B.on(), note: `B on=${B.on()}; steps when paused=${paused}; stored=${show(sh.stored())}` };
+  B.click(); const offAtOnce = !B.on(); B.deliver(); B.click();
+  return { ok: sh.stored()?.enabled === false && sh.stored()?.steps === paused && offAtOnce && !B.on(), note: `B off at its click=${offAtOnce}; steps when paused=${paused}; stored=${show(sh.stored())}` };
 });
 
 scenario("both on; A forgets; B turns on before its storage event arrives, and starts afresh", (sh) => {
@@ -265,6 +265,23 @@ scenario("a paused tab imports a code without choosing to turn on; it stays paus
   const code = A.page.society.exportSpore(); A.page.pause(); const paused = show(sh.stored());
   A.submitImport(code, false);
   return { ok: show(sh.stored()) === paused && !A.on(), note: `paused=${paused}; stored=${show(sh.stored())}; A on=${A.on()}` };
+});
+
+scenario("A paused; B turns on; A presses Pause before its storage event arrives; it stays paused", (sh) => {
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click(); A.page.pause();
+  const B = openTab(sh, "B"); A.hold();
+  B.page.turnOn(); A.page.pause(); A.deliver();
+  return { ok: sh.stored()?.enabled === false && !A.on() && !B.on(), note: `A on=${A.on()}; B on=${B.on()}; stored=${show(sh.stored())}` };
+});
+
+scenario("a paused tab imports a code, then turns on: it resumes from what is stored", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.slide(90); const code = Z.page.society.exportSpore();
+  Z.page.forget(); sh.tabs.delete(Z);
+  const A = openTab(sh, "A"); A.page.turnOn(); A.click(); A.click(); A.page.pause(); const paused = sh.stored();
+  A.page.importCode(code, false); A.page.turnOn();
+  const s = sh.stored();
+  return { ok: s?.enabled === true && s?.steps === paused.steps && s?.axis === paused.axis,
+    note: `paused steps=${paused.steps} axis=${paused.axis}; after Turn on steps=${s?.steps} axis=${s?.axis}` };
 });
 
 scenario("an off tab picks the layer up when another tab turns it on", (sh) => {
