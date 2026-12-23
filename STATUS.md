@@ -55,7 +55,7 @@ app reads.
 - 2026-12-23 UTC · Claude (AI): the third review's notes on the README's
   example: the refused-Forget wording (an import replaces the data rather
   than taking it up; a cache restore takes it up) and Turn on on unreadable
-  storage; four more two-tab cases (42) and three more breaks (43); the
+  storage; five more two-tab cases (43) and three more breaks (43); the
   record's browser runs and "Not checked" brought up to date.
 - 2026-12-23 UTC · Claude (AI): the README's example tracks an import held
   only in this tab, from whether the layer saved it, offers `exportCode`, and

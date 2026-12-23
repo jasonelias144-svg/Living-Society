@@ -90,10 +90,11 @@ function pause() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
 // stored, this tab is off, but the data is still there: other open tabs still
 // use it, and this one takes it up again when another tab saves, when its own
 // visitor turns the layer on or pauses it, after a reload, or after a restore
-// from the back-and-forward cache. An import replaces it instead: while what
-// is stored has the layer on, an import turns the layer on again, even
-// without enable, and is stored in its place; while it is paused, the import
-// is held here and the data stays. Say so.
+// from the back-and-forward cache. An import takes its place instead: while
+// what is stored has the layer on, an import turns the layer on again, even
+// without enable, and is stored in its place; while it is paused, an import
+// without enable is held here and the data stays, and one with enable turns
+// the layer on and is stored in its place. Say so.
 function forget() {
   const { cleared } = society.forget();
   if (cleared === false) { /* tell the visitor the data couldn't be removed */ }

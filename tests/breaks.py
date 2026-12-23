@@ -179,8 +179,9 @@ BREAKS = [
      "    if (society.engine.getState().enabled !== true) { heldImport = true; render(society.engine.getState()); }\n  }",
      TABS, "with nothing held"),
     ("the README's page keeps its mark through a sync that leaves the layer off", "README.md",
-     "  heldImport = importing && saved !== true;",
-     "  heldImport = importing ? saved !== true : heldImport && saved === undefined && state.enabled !== true;",
+     "({ state, saved }) => {\n  heldImport = importing && saved !== true;",
+     "({ state, saved, cleared }) => {\n  heldImport = importing ? saved !== true"
+     " : heldImport && saved === undefined && cleared === undefined && state.enabled !== true;",
      TABS, "restored from the back-and-forward cache"),
     ("the page ignores storage being cleared", ADAPTER,
      "if (ev && ev.key !== null && ev.key !== undefined && ev.key !== storageKey) return;",

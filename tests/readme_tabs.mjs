@@ -423,6 +423,14 @@ scenario("an import that turns the layer on is marked held when the browser won'
   return { ok: held === true && sh.stored() === null, note: `held=${held}; stored=${show(sh.stored())}` };
 });
 
+scenario("a held import's mark clears when another tab's change leaves this tab off", (sh) => {
+  const Z = openTab(sh, "Z"); Z.page.turnOn(); Z.click(); const code = Z.page.exportCode();
+  Z.page.pause();
+  const A = openTab(sh, "A"); A.page.importCode(code, false); const held = A.page.held();
+  Z.page.forget();
+  return { ok: held === true && A.page.held() === false && !A.on() && sh.stored() === null, note: `held=${held}, after Z forgets=${A.page.held()}; stored=${show(sh.stored())}` };
+});
+
 scenario("the example shows what is kept as soon as the page opens", (sh) => {
   const A = openTab(sh, "A");
   return { ok: A.page.renders() === 1 && A.page.held() === false, note: `renders on opening=${A.page.renders()}; held=${A.page.held()}` };

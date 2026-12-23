@@ -72,7 +72,7 @@ and 6):
 - **`tests/readme_tabs.mjs`, rewritten.** The adapter now keeps tabs in step
   itself, so the README's example no longer reloads pages or filters input,
   and its old checks of reloads no longer applied. The new version runs the
-  example, as written, in 42 cases:
+  example, as written, in 43 cases:
   - forget, pause or cleared storage in one tab, and input in another;
   - the same with that tab's `storage` events held back, for a click, a pause,
     an import, a slider change or Turn on before they arrive, including a
@@ -85,13 +85,14 @@ and 6):
     stored;
   - the example's own mark for an import held only in its tab, as its
     `render` would show it: set unless the layer saved the import, so also
-    when the browser won't store an import that turns the layer on; not set
-    for an import that turns it on or one made while on, nor, with nothing
-    held, by a malformed code or an import ignored during unload; unchanged
-    by a malformed code after a held import; and cleared by the next change,
-    including the visitor's own Turn on and Forget, one from another tab, and
-    a restore from the back-and-forward cache; and the page's first render
-    when it opens;
+    when the browser won't store an import that turns the layer on, or one
+    made while on; not set for an import that turns it on or one made while
+    on, nor, with nothing held, by a malformed code or an import ignored
+    during unload; unchanged by a malformed code after a held import; and
+    cleared by the next change, including the visitor's own Turn on and
+    Forget, a change from another tab that turns the layer on or leaves this
+    tab off, and a restore from the back-and-forward cache; and the page's
+    first render, unmarked, when it opens;
   - an off tab picking the layer up when another turns it on;
   - a page restored from the back-and-forward cache after a forget elsewhere;
   - input ignored once a page starts to unload, Forget still working, and a
@@ -203,9 +204,10 @@ None blocks this version.
    is off but the data is still stored, and the tab takes it up again at its
    own next Turn on or Pause, or after a restore from the back-and-forward
    cache, not only when another tab saves or after a reload. An import
-   replaces it instead: while what is stored has the layer on, an import with
-   `enable` false turns the layer on again and is stored in its place; while
-   it is paused, the import is held in this tab and the data stays. The
+   takes its place instead: while what is stored has the layer on, an import
+   with `enable` false turns the layer on again and is stored in its place;
+   while it is paused, an import without `enable` is held in this tab and the
+   data stays, and one with `enable` turns the layer on and is stored. The
    README now says so; a page should tell the visitor the data couldn't be
    removed. It needs a browser that refuses to remove the data, which is
    rare.
@@ -215,6 +217,7 @@ None blocks this version.
 - Firefox and Safari.
 - The tests run the example's `render` as a stub that records the mark it
   would show and counts its calls, not a real page's view, and don't
-  exercise its check of `cleared`; the second review of version 2.3 saw both
-  work in Chromium.
+  exercise its check of `cleared`; the second review of version 2.3 and the
+  third review of the README notes saw both work in Chromium, and the review
+  of the notes that followed ran each of the newest cases there.
 - What the rules feel like to a visitor.
