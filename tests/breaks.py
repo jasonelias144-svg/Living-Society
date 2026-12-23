@@ -11,7 +11,7 @@ nonzero if a break goes unnoticed, if an edit no longer applies, or if the
 unchanged copy fails any of the four tests.
 
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
-version 2.3, with twenty-nine new breaks, 2026-12-23.
+version 2.3, with thirty-two new breaks, 2026-12-23.
 """
 import shutil
 import subprocess
@@ -170,6 +170,19 @@ BREAKS = [
      "  heldImport = importing && saved !== true;",
      "  heldImport = importing ? saved !== true : heldImport && saved === true;",
      TABS, "when the visitor turns the layer on"),
+    ("the README's page doesn't show what is kept until something changes", "README.md",
+     "render(society.engine.getState());\n", "",
+     TABS, "as soon as the page opens"),
+    ("the README's page marks any import that leaves the layer off", "README.md",
+     "  } catch (_e) { /* tell the visitor the code wasn't read */ } finally {\n    importing = false;\n  }",
+     "  } catch (_e) { /* tell the visitor the code wasn't read */ } finally {\n    importing = false;\n"
+     "    if (society.engine.getState().enabled !== true) { heldImport = true; render(society.engine.getState()); }\n  }",
+     TABS, "with nothing held"),
+    ("the README's page keeps its mark through a sync that leaves the layer off", "README.md",
+     "({ state, saved }) => {\n  heldImport = importing && saved !== true;",
+     "({ state, saved, cleared }) => {\n  heldImport = importing ? saved !== true"
+     " : heldImport && saved === undefined && cleared === undefined && state.enabled !== true;",
+     TABS, "restored from the back-and-forward cache"),
     ("the page ignores storage being cleared", ADAPTER,
      "if (ev && ev.key !== null && ev.key !== undefined && ev.key !== storageKey) return;",
      "if (ev && ev.key !== storageKey) return;",
