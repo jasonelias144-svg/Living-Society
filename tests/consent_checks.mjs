@@ -340,10 +340,15 @@ check("a Forget heard from another tab writes nothing, and other messages are ig
   assert.equal(s.log.set, writes, "hearing a Forget writes nothing");
   assert.equal(api.engine.getState().enabled, false);
   assert.equal(s.has(DEFAULT_STORAGE_KEY), false);
+  // Other messages are ignored: with something else now stored (another tab
+  // saved, its storage event not yet here), none of them makes this tab
+  // read storage again.
+  s.setItem(DEFAULT_STORAGE_KEY, JSON.stringify({ ...createBaselineState(), enabled: true, axis: 77 }));
+  const writes2 = s.log.set;
   for (const m of [{ type: "FORGET", storageKey: "another key" }, { type: "STATE", state: { enabled: true } }, null, "FORGET"]) ch.deliver(m);
-  assert.equal(s.log.set, writes);
-  assert.equal(s.has(DEFAULT_STORAGE_KEY), false);
+  assert.equal(s.log.set, writes2);
   assert.equal(api.engine.getState().enabled, false);
+  assert.notEqual(api.engine.getState().axis, 77, "not taken up from storage");
 });
 
 check("a write the browser refuses leaves the layer off, and says why", () => {
@@ -359,7 +364,7 @@ check("a write the browser refuses leaves the layer off, and says why", () => {
   assert.equal(e.getState().steps, 0, "nothing is learned while it is off");
 });
 
-check("after a Forget the browser refuses, the forgotten data never comes back into use", () => {
+check("after a Forget the browser refuses, events, imports and Turn on in this tab don't bring the data back into use", () => {
   const s = countingStorage();
   const e = engineWith(s);
   e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
@@ -378,6 +383,7 @@ check("after a Forget the browser refuses, the forgotten data never comes back i
   // and Turn on itself leave it off and write nothing.
   for (const type of KINDS) e.dispatch({ type, voiceIndex: 3, axis: 80, ts: 9000 });
   e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()) });
+  e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()), enable: true });
   e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
   assert.equal(s.log.set, writes);
   assert.equal(e.getState().enabled, false);
@@ -433,6 +439,27 @@ check("an import while off is held in this tab only, and Turn on adopts it only 
     e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true, ...(adopt ? { adoptHeld: true } : {}) });
     assert.equal(e.getState().axis, adopt ? 12 : createBaselineState().axis, adopt ? "adopted" : "not adopted unless asked");
     assert.equal(e.getStorageStatus().held, false);
+  }
+  // The same when what is stored can't be read (it is damaged), and after a
+  // refused Forget that Turn on then clears: stored only when asked.
+  for (const adopt of [false, true]) {
+    const s = countingStorage({ [DEFAULT_STORAGE_KEY]: "{damaged" });
+    const e = engineWith(s);
+    assert.equal(e.dispatch({ type: "IMPORT_SPORE", raw: code }).held, true);
+    e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true, ...(adopt ? { adoptHeld: true } : {}) });
+    assert.equal(JSON.parse(s.getItem(DEFAULT_STORAGE_KEY)).axis, adopt ? 12 : createBaselineState().axis, "damaged storage: " + (adopt ? "adopted" : "not adopted unless asked"));
+  }
+  for (const adopt of [false, true]) {
+    const s = countingStorage();
+    const e = engineWith(s);
+    e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+    const remove = s.removeItem;
+    s.removeItem = () => { throw new Error("refused"); };
+    e.dispatch({ type: "RESET_SOCIETY" });
+    assert.equal(e.dispatch({ type: "IMPORT_SPORE", raw: code }).held, true);
+    s.removeItem = remove;
+    e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true, ...(adopt ? { adoptHeld: true } : {}) });
+    assert.equal(JSON.parse(s.getItem(DEFAULT_STORAGE_KEY)).axis, adopt ? 12 : createBaselineState().axis, "after a refused Forget: " + (adopt ? "adopted" : "not adopted unless asked"));
   }
 });
 

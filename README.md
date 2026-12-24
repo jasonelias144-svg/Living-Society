@@ -61,7 +61,7 @@ const society = attachLivingSocietyToMidpoint(document, window);
 // the layer on, pauses it, forgets it or clears storage, it reads the layer's
 // state from storage again; so does a page the browser restores from its
 // back-and-forward cache. Once the page starts to unload, it ignores input,
-// except Forget (a change from another tab during the unload lifts this).
+// except Forget, until the browser restores it from that cache.
 
 // Show what the layer keeps: once now, then whenever it changes. A paused
 // layer still keeps what it learned, until Forget; state.enabled says only
@@ -69,8 +69,8 @@ const society = attachLivingSocietyToMidpoint(document, window);
 // this tab only, not kept, until something replaces it: a change another tab
 // makes to what is stored, a restore from the back-and-forward cache, another
 // import, or the visitor pausing, turning on or forgetting (if what is
-// stored can't be read, turning on keeps it instead, and pausing leaves it
-// held but clears the mark below, so the page then shows it as kept). state
+// stored can't be read, pausing leaves it held but clears the mark below, so
+// the page then shows it as kept). state
 // alone doesn't say which it holds, so the page keeps track: importCode below
 // sets importing around the call, and the change the layer announces during
 // it is marked held unless the layer saved it. Any other change clears the
@@ -91,12 +91,13 @@ function turnOn() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
 function pause() { society.dispatch({ type: "TOGGLE_SOCIETY", enabled: false }); }
 // From the visitor's "Forget" button. If the browser wouldn't remove what is
 // stored, this tab is off, but the data is still there: other open tabs still
-// use it, and this one takes it up again when another tab saves, when its own
-// visitor pauses it, after a reload, or after a restore from the
-// back-and-forward cache. Until then, Turn on tries the removal again first:
-// if it now works, the layer starts from the beginning; if not, it stays off.
-// An import without enable is held here, and the data stays; one with enable
-// also tries the removal first, and is stored only if it works. Say so.
+// use it, and this one takes it up again when another tab saves, after a
+// reload, or after a restore from the back-and-forward cache (if it was on,
+// the layer is then on again with it), and, paused, when its own visitor
+// pauses it. Turn on, and an import with enable, try the removal again first:
+// if it now works, the layer starts from the beginning (or from the import);
+// if not, it stays off. An import without enable is held here, and the data
+// stays. Say so.
 function forget() {
   const { cleared } = society.forget();
   if (cleared === false) { /* tell the visitor the data couldn't be removed */ }
@@ -124,9 +125,10 @@ function exportCode() { return society.exportSpore(); }
 The page provides the controls: turning the layer on and pausing it, a view of
 what it keeps, and one button that forgets it all. A code imported while the
 layer is off isn't kept: turning the layer on afterwards starts from what is
-stored, or from the beginning. (If what is stored can't be read, for example
-because it is damaged, turning the layer on keeps the import instead, and
-pausing leaves it held, though the example's mark then shows it as kept.)
+stored, or from the beginning, unless the visitor chooses to keep it (below,
+`adoptHeld`). (If what is stored can't be read, for example because it is
+damaged, pausing leaves the import held, though the example's mark then
+shows it as kept.)
 
 One gap remains, which no page can close with `localStorage` alone: input in
 the moment before a tab can see a change made in another tab. If that happens
@@ -141,23 +143,25 @@ busy tab's task, as a `storage` event does.
 
 ## New in version 2.4
 
-- **What is kept.** Every change the layer announces, and every `dispatch`,
-  says `held` (a code imported while off, kept only in this tab) and
+- **What is kept.** Every change the layer announces, and every `dispatch`
+  it handles (not one ignored while the page unloads), says `held` (a code imported while off, kept only in this tab) and
   `persisted` (what the layer holds is stored). `society.engine.getStorageStatus()`
   gives both, with `forgetRefused` and the last `reason`. The example above
   still tracks a held import itself; see the review record, note 4.
 - **Keeping a held import.** Turn on with `adoptHeld: true`, only from the
-  visitor's own choice, keeps a code imported while off instead of starting
-  from what is stored.
+  visitor's own choice, keeps a code imported while off when nothing readable
+  is stored, or once a refused Forget is cleared. A stored state still wins.
 - **Reasons.** `reason: "storage-write-refused"` when the browser won't store
-  (the layer is then off), and `reason: "forget-refused"` while a Forget the
-  browser refused is still in force in this tab.
+  (the layer is then off), and `reason: "forget-refused"` on a Forget the
+  browser refused and on the actions it blocks. `getStorageStatus().forgetRefused`
+  says whether one is still in force in this tab. After a refused Forget, the
+  data can still come back (see above, and the review record, note 1).
 - **Reading an offered code.** `society.readOfferedSpore(code)`, also exported
   from `src/spore-store.js`, reads a code a visitor offers into a few frozen
   signals marked `visibility: "visitor-only"`, for decisions 0028 and 0029. It
   keeps nothing, touches no storage, sends nothing, and never throws; a code
   it can't read gives `{ ok: false, reason }`.
-- **A signal between tabs.** A Forget the browser carried out is also
+- **A signal between tabs.** A Forget reported as carried out is also
   announced on a `BroadcastChannel` named `living-society-sync`, carrying
   only `{ type: "FORGET", storageKey }`. Storage stays the only record. Pass
   `useBroadcastChannel: false` to turn it off, or a `channelName` of the

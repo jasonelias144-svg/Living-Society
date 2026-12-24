@@ -18,9 +18,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 - The founder created this repository on 2026-12-22, because the Living
   Society work is taking its own shape.
-- Gemini's version 2.4 is here. It answers six of the seven notes from the
-  review of 2.3, with signals for what is kept and reasons for a refused write
-  or Forget, and adds `readOfferedSpore` for decisions 0028 and 0029, and an
+- Gemini's version 2.4 is here. It answers five of the seven notes from the
+  review of 2.3 and part of a sixth, with signals for what is kept and reasons
+  for a refused write or Forget, and adds `readOfferedSpore` for decisions 0028 and 0029, and an
   optional signal between tabs for a Forget
   ([docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md)). The founder's direction for
   the Spore's time stamps (2026-12-24): "Keep the Spore timestamps local, no
@@ -36,7 +36,8 @@ of every session; update it on your branch at the end. Keep it short and true. -
    commit here, checked against these digests.
 2. Review Codex's documentation for the layer.
 3. Put the notes in [docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md) to Gemini for
-   version 2.5: a pause after a refused Forget; one description of depth; the
+   version 2.5: after a refused Forget, a cache restore, another tab's save
+   or a pause still taking the data up (note 1, first); one description of depth; the
    README's example using the layer's own `held`; the shared channel; and the
    remaining gap.
 4. Run the README's example in Firefox and Safari; the review ran it in
@@ -58,7 +59,7 @@ app reads.
 
 - 2026-12-24 UTC · Claude (AI): brought in Gemini's version 2.4, unchanged,
   with the review record; seven consent checks (22 in all), breaks for 2.4's
-  code (59 in all: 7 rewritten, 17 new, 1 retired), a helper that lets Node
+  code (63 in all: 7 rewritten, 21 new, 1 retired), a helper that lets Node
   exit with 2.4's channel open, and the README's notes for what 2.4 adds.
 
 - 2026-12-23 UTC · Claude (AI): three wording notes from the last review of

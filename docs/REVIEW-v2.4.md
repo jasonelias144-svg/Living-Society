@@ -34,12 +34,15 @@ From the review of version 2.3 ([REVIEW-v2.3.md](REVIEW-v2.3.md), "Notes for
 the next version"):
 
 1. **A signal for a held import (note 1).** Every change the layer announces,
-   and every `dispatch`, now says `held` (a code imported while off, kept only
-   in this tab) and `persisted` (what the layer holds is stored).
+   and every `dispatch` the layer handles, now says `held` (a code imported
+   while off, kept only in this tab) and `persisted` (what the layer holds is
+   stored). (One the page ignores while it unloads says neither.)
    `engine.getStorageStatus()` gives both, with `forgetRefused` and the last
-   `reason`. Turn on with `adoptHeld: true` keeps a held import, as the
-   visitor's own choice; without it, Turn on starts from what is stored, or
-   from the beginning, as in 2.3.
+   `reason`. Turn on with `adoptHeld: true`, as the visitor's own choice, keeps
+   a held import when nothing readable is stored, or once a refused Forget is
+   cleared; a stored state still wins. Without it, Turn on starts from what is
+   stored, or from the beginning, now also when what is stored can't be read
+   (2.3 kept the import then).
 2. **A refused write (note 2).** When the browser refuses to store, the layer
    turns itself off at once and says why: `reason: "storage-write-refused"`.
    In 2.3 it went off only at the next event.
@@ -49,17 +52,19 @@ the next version"):
    lifts the gate; only a restore from the back-and-forward cache does.
 5. **An unknown event (note 5)** that takes up fresher stored state now also
    recomputes the page's directives. It still writes nothing.
-6. **A refused Forget (note 7).** The tab remembers it, in memory: an import
-   without `enable` is then held and changes nothing stored, and Turn on, or
-   an import with `enable`, first tries the removal again. If the removal now
-   works, Turn on starts from the beginning (or from a held import, with
-   `adoptHeld`), and the import is stored; if not, the layer stays off and
-   says `reason: "forget-refused"`.
+6. **A refused Forget (note 7, in part).** The tab remembers it, in memory:
+   an import without `enable` is then held and changes nothing stored, and
+   Turn on, or an import with `enable`, first tries the removal again. If the
+   removal now works, Turn on starts from the beginning (or from a held
+   import, with `adoptHeld`), and the import is stored; if not, the layer
+   stays off and says `reason: "forget-refused"`. The rest of note 7 is
+   unchanged: a restore from the back-and-forward cache, or another tab's
+   save, still takes the data up again (below, note 1).
 
 New:
 
-7. **An optional signal between tabs.** A Forget that the browser carried out
-   is also announced on a `BroadcastChannel` named `living-society-sync`,
+7. **An optional signal between tabs.** A Forget the layer reports as carried
+   out (`cleared: true`) is also announced on a `BroadcastChannel` named `living-society-sync`,
    carrying only `{ type: "FORGET", storageKey }`. A tab that hears it reads
    storage again. Storage stays the only record; the message carries no
    state. It is on by default; `useBroadcastChannel: false` turns it off, and
@@ -90,32 +95,35 @@ New:
   - `readOfferedSpore` and `decodeSpore` share the 1,024-character limit, and
     a longer code is refused as `invalid-length`;
   - the channel carries only `{ type: "FORGET", storageKey }`, and only after
-    a Forget the browser carried out;
+    a Forget reported as carried out;
   - a Forget heard on the channel writes nothing, and other messages are
-    ignored;
+    ignored, also while something else is stored;
   - a write the browser refuses leaves the layer off, with its reason;
-  - after a Forget the browser refuses, the forgotten data never comes back
-    into use: events, an import without `enable`, and Turn on write nothing
-    while the browser still refuses, and once it allows the removal, Turn on
-    starts from the beginning, also when this tab paused in between;
+  - after a Forget the browser refuses, events, imports (with `enable` or
+    without) and Turn on in this tab write nothing while the browser still
+    refuses, and once it allows the removal, Turn on starts from the
+    beginning, also when this tab paused in between. (A cache restore isn't
+    covered; note 1.)
   - an import while off is held in this tab only, and Turn on adopts it only
-    with `adoptHeld: true`.
+    with `adoptHeld: true`: with nothing stored, with what is stored damaged,
+    and after a refused Forget that Turn on then clears.
 - **`tests/node-channel.mjs`** (new): version 2.4 opens a real
   `BroadcastChannel` by default, which keeps Node running after a test ends.
   The repository's own tests import this file first; it lets Node exit. It
   changes nothing in a browser and isn't part of the layer.
-- **`tests/readme_tabs.mjs`** and **`tests/pause_race.mjs`** pass unchanged:
-  all 43 two-tab cases of the README's example, and all 5 race cases.
-- **`tests/breaks.py`:** 59 deliberate breaks, each caught by the test meant
+- **`tests/readme_tabs.mjs`** and **`tests/pause_race.mjs`** pass; each only
+  gained the import of `node-channel.mjs`: all 43 two-tab cases of the
+  README's example, and all 5 race cases.
+- **`tests/breaks.py`:** 63 deliberate breaks, each caught by the test meant
   to catch it:
   - 35 unchanged from 2.3;
   - 7 rewritten for 2.4's code (an import saved while off, no size limit,
     events learned while off, Forget leaving the message log, and three on
     where Turn on starts from);
-  - 17 new, for what 2.4 adds: the shared limit and `readOfferedSpore`'s own
-    (four, including one that hands over the step count and one that looks at
-    storage), the channel (four), a refused write (two), a refused Forget
-    (four), and a held import (three);
+  - 21 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
+    (five, including one that hands over the step count, one that looks at
+    storage and one that throws), the channel (five), a refused write (two),
+    a refused Forget (four), and a held import (five);
   - 1 retired: "the README's page marks an import from whether the layer is
     on, not whether it was saved". In 2.4 the layer turns itself off
     whenever a write is refused, so after an import "not saved" and "not on"
@@ -130,22 +138,39 @@ New:
 
 ## Notes for the next version
 
-None blocks this version.
+None blocks this version: each is how version 2.3, now on `main`, already
+behaves, or smaller. The first is the one to fix first.
 
-1. **A pause after a refused Forget writes the still-stored data back.**
-   After a Forget the browser refused, the tab is off and shows the
-   beginning. If the visitor then pauses, the pause reads what is stored and,
-   since it says the layer is on, writes it back marked off, and the tab takes
-   it into memory, paused. Nothing new is learned, and Turn on still tries
-   the removal again first, so the data doesn't come back into use; but the
-   page now shows the forgotten data as kept and paused, and other tabs
-   hear the change. (Version 2.3 did the same.) A pause while a Forget is
-   refused could try the removal again first, or leave storage alone and
-   stay at the beginning.
-2. **The refused-Forget memory lasts only as long as the tab.** After a
-   reload, or in another open tab, the still-stored data is used again, as in
-   2.3. A page should tell the visitor the data couldn't be removed, as the
-   README says.
+1. **After a refused Forget, the data still comes back, in three ways.** After a Forget the browser refused, the tab is off and shows the
+   beginning, but the data is still stored.
+   - **A restore from the back-and-forward cache, or another tab's save,**
+     reads storage again and takes the data up, ignoring the refusal: if it
+     was on, the layer is on again with it, and the next event learns and
+     writes it. Reproduced in Node on 2.4 and on 2.3: Turn on, four clicks, a
+     refused Forget, then `pagehide` and `pageshow` with `persisted`, gave the
+     layer on with 4 steps and `forgetRefused: true`; one click then wrote,
+     and storage held 5 steps.
+   - **A pause** reads what is stored and, since it says the layer is on,
+     writes it back marked off, and the tab takes it into memory, paused, and
+     shows it; `exportSpore()` then returns it. Turn on still tries the
+     removal again first.
+   - **The refusal is remembered only in this tab, in memory.** After a
+     reload, or in another open tab, the data is used again.
+
+   The fix belongs in Gemini's code: while a refusal is remembered, reading
+   storage again (from a restore, another tab's change, or a pause) should
+   try the removal first, and, if it fails again, stay at the beginning,
+   off, with `reason: "forget-refused"`, writing nothing. Until then, a page
+   should tell the visitor the data couldn't be removed, as the README says.
+2. **Smaller signals:**
+   - a `dispatch` the page ignores while it unloads returns no `held` or
+     `persisted`;
+   - after a pause, `reason` is empty, though the refusal is still in force
+     (`getStorageStatus().forgetRefused` says so);
+   - when Turn on drops a held import but its own write is refused, `held`
+     stays true though the import is gone;
+   - with storage blocked outright, the layer keeps its state in memory, and
+     a Forget there reports `cleared: true` and is announced on the channel.
 3. **Two vocabularies for depth.** The layer's Glion rule chooses concise,
    balanced or deep from two values (deep from 0.58 of the slow one, concise
    from 0.68 of the fast one); `readOfferedSpore` names a depth of light,

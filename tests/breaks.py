@@ -13,7 +13,7 @@ unchanged copy fails any of the four tests.
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
 version 2.3, with thirty-two new breaks, 2026-12-23; brought up to version
 2.4, 2026-12-24: seven breaks rewritten for the new code, one retired (see
-RETIRED below) and seventeen new ones for what version 2.4 adds.
+RETIRED below) and twenty-one new ones for what version 2.4 adds.
 """
 import shutil
 import subprocess
@@ -227,15 +227,15 @@ BREAKS = [
      CONSENT, "leaves the layer off, and says why"),
     ("Turn on doesn't retry a refused Forget first", ENGINE,
      "        if (forgetRefused) {\n          const retryCleared", "        if (false) {\n          const retryCleared",
-     CONSENT, "never comes back into use"),
+     CONSENT, "don't bring the data back into use"),
     ("a refused Forget leaves the stored data showing", ENGINE,
      "      state = createBaselineState(); // enabled remains false (claude-0071 #2)",
      "      state = cleared ? createBaselineState() : { ...state, enabled: false };",
-     CONSENT, "never comes back into use"),
+     CONSENT, "don't bring the data back into use"),
     ("after a refused Forget is retried, Turn on keeps the state in memory", ENGINE,
      "          const baseAfterRetry = (event.adoptHeld === true && held) ? state : createBaselineState();",
      "          const baseAfterRetry = state;",
-     CONSENT, "never comes back into use"),
+     CONSENT, "don't bring the data back into use"),
     ("Turn on adopts a held import without being asked", ENGINE,
      "          } else if (event.adoptHeld === true && held) {", "          } else if (held) {",
      CONSENT, "adopts it only when asked"),
@@ -247,6 +247,22 @@ BREAKS = [
      "        // Off-state import is held only in this tab (REVIEW-v2.3 #1, claude-0112 #2)\n        held = true;\n        persisted = false;",
      "        // Off-state import is held only in this tab (REVIEW-v2.3 #1, claude-0112 #2)\n        held = true;\n        persisted = true;",
      CONSENT, "held in this tab only"),
+    # From the first review of version 2.4.
+    ("the channel acts on any message", ADAPTER,
+     "if (data && data.type === \"FORGET\" && data.storageKey === storageKey) {", "if (true) {",
+     CONSENT, "other messages are ignored"),
+    ("an import with enable after a refused Forget doesn't try the removal again", ENGINE,
+     "        const retryCleared = tryClearStore();\n        if (!retryCleared) {\n          state = { ...imported, enabled: false };",
+     "        const retryCleared = true;\n        if (!retryCleared) {\n          state = { ...imported, enabled: false };",
+     CONSENT, "don't bring the data back into use"),
+    ("after a refused Forget is cleared, Turn on adopts a held import without being asked", ENGINE,
+     "          const baseAfterRetry = (event.adoptHeld === true && held) ? state : createBaselineState();",
+     "          const baseAfterRetry = held ? state : createBaselineState();",
+     CONSENT, "adopts it only when asked"),
+    ("with unreadable storage, Turn on adopts a held import without being asked", ENGINE,
+     "          baseState = (event.adoptHeld === true && held) ? state : createBaselineState();",
+     "          baseState = held ? state : createBaselineState();",
+     CONSENT, "adopts it only when asked"),
 ]
 
 # Retired for version 2.4: no longer a break, because the layer now turns
