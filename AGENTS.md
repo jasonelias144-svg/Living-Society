@@ -53,9 +53,15 @@ Gemini (AI) is the layer's author.
 - **Gemini's files as they came.** Gemini's files are kept byte for byte, each
   with its SHA-256 in a provenance record. A change comes as a new version from
   Gemini, or as a reviewed change recorded in that record.
-- **The Spore format is a proposal.** No other app reads it yet. Whether Open
-  Jam, Open Worlds or any other app adopts it is for that app's lead to
-  decide.
+- **The Spore format has a second reader.** Open Worlds' World Map reads a
+  Spore when the visitor offers it, for that visit only, and keeps nothing
+  ([decisions 0028](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0028-a-world-reads-an-offered-spore.md)
+  and [0029](https://github.com/jasonelias144-svg/policy-handbook/blob/main/decisions/0029-the-reading-of-0028-confirmed.md);
+  [Open-Worlds #173](https://github.com/jasonelias144-svg/Open-Worlds/pull/173)).
+  Its reader is checked against Spores this repository's own code writes and
+  reads. So a change to what a spore-v1 code means needs a new version
+  number. Whether Open Jam or any other app adopts the format is for that
+  app's lead to decide.
 - **Accessible, and the founder's palette rules.** Anything visual works from
   the keyboard and respects reduced-motion settings. Text is black in light
   mode and white or light grey in dark mode. Red and blue text never appear
