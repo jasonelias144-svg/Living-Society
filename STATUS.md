@@ -62,7 +62,10 @@ app reads.
   with the review record; nine consent checks (24 in all), a sixth race case,
   breaks for 2.4's code (77 in all: 7 rewritten, 35 new, 1 retired), a helper that lets Node
   exit with 2.4's channel open, and the README's notes for what 2.4 adds.
-
+- 2026-12-24 UTC · Claude (AI): AGENTS.md no longer says no other app
+  reads the Spore: Open Worlds' World Map reads one the visitor offers,
+  for that visit only (Open-Worlds #173), as decision 0028 asked when it
+  was made.
 - 2026-12-23 UTC · Claude (AI): three wording notes from the last review of
   #5, in the review record and this log.
 - 2026-12-23 UTC · Claude (AI): the third review's notes on the README's
