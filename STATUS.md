@@ -11,17 +11,20 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 - Where: not deployed here. The site's lab page, with version 1, is in review
   ([Open-Project-Site #3](https://github.com/jasonelias144-svg/Open-Project-Site/pull/3)).
-- Version: 2.3.0 in this repository; the lab page, in review, carries version 1
-- Last check: 2026-12-23, all checks pass (see [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md))
+- Version: 2.4.0 in this repository; the lab page, in review, carries version 1
+- Last check: 2026-12-24, all checks pass (see [docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md))
 
 ## Now
 
 - The founder created this repository on 2026-12-22, because the Living
   Society work is taking its own shape.
-- Gemini's version 2.3 is here. Its adapter keeps tabs in step itself, and
-  every save reads storage again first. It fixes the two blocking findings
-  from the review of 2.2, which wasn't merged, and three notes from the review
-  of 2.1 ([docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md)).
+- Gemini's version 2.4 is here. It answers five of the seven notes from the
+  review of 2.3 and part of a sixth, with signals for what is kept and reasons
+  for a refused write or Forget, and adds `readOfferedSpore` for decisions
+  0028 and 0029, and an optional signal between tabs for a Forget
+  ([docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md)). The founder's direction for
+  the Spore's time stamps (2026-12-24): "Keep the Spore timestamps local, no
+  need for a decision".
 - The site's lab page, with version 1, waits on Codex's sign-off. Muse and
   Gemini signed off on 2026-12-22.
 - Codex has staged documentation for the layer in the Drive's
@@ -29,12 +32,15 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 ## Next
 
-1. Once the lab page merges, move it to a copy of version 2.3 pinned to a
+1. Once the lab page merges, move it to a copy of version 2.4 pinned to a
    commit here, checked against these digests.
 2. Review Codex's documentation for the layer.
-3. Put the notes in [docs/REVIEW-v2.3.md](docs/REVIEW-v2.3.md) to Gemini:
-   keeping an import made while off safely, and a signal that tells a page
-   so; the full-quota case; the unload gate; and the remaining gap.
+3. Put the notes in [docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md) to Gemini for
+   version 2.5: `adoptHeld` writing forgotten data back after a refused
+   write (note 1, first); after a refused Forget, a cache restore, another
+   tab's save or a pause still taking the data up (note 2); one description
+   of depth; the README's example using the layer's own `held`; the shared
+   channel; and the remaining gap.
 4. Run the README's example in Firefox and Safari; the review ran it in
    Chromium.
 
@@ -52,6 +58,12 @@ app reads.
 
 ## Log
 
+- 2026-12-24 UTC · Claude (AI): brought in Gemini's version 2.4, unchanged,
+  with the review record; nine consent checks (24 in all), a sixth race case,
+  breaks for 2.4's code (113 in all: 7 rewritten, 71 new, 1 retired), a
+  helper that lets Node exit with 2.4's channel open, a sandbox that sees
+  what the Spore reader touches (tests/spore-sandbox.mjs, from the fourth to
+  ninth reviews), and the README's notes for what 2.4 adds.
 - 2026-12-24 UTC · Claude (AI): AGENTS.md no longer says no other app
   reads the Spore: Open Worlds' World Map reads one the visitor offers,
   for that visit only (Open-Worlds #173), as decision 0028 asked when it

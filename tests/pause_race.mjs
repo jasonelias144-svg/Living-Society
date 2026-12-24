@@ -14,6 +14,7 @@
  * (claude-0108), and added to the repository with version 2.3, 2026-12-23.
  * Gemini's files are not changed.
  */
+import "./node-channel.mjs"; // see that file: lets the test end under Node
 const root = new URL("..", import.meta.url).href;
 const { createSporeStore, encodeSpore, createBaselineState } = await import(root + "src/spore-store.js");
 const { createMycoLinkBus } = await import(root + "src/mycolink-bus.js");
@@ -75,6 +76,13 @@ function report(name, s, turnedOn = false) {
   B.dispatch({ type: "RESET_SOCIETY" });
   A.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
   report("A paused; B turns on and forgets; A turns on before its storage event", s, true);
+}
+{
+  // With adoptHeld: A holds no import, so there is nothing to adopt.
+  const { s, A, B } = pair();
+  B.dispatch({ type: "RESET_SOCIETY" });
+  A.dispatch({ type: "TOGGLE_SOCIETY", enabled: true, adoptHeld: true });
+  report("B forgets; A (still on in memory) turns on with adoptHeld before its storage event", s, true);
 }
 
 console.log(`${broken} case(s) write forgotten data back`);

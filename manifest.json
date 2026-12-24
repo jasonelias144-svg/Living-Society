@@ -1,48 +1,38 @@
 {
   "package": "open-project-living-society",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "license": "CC0-1.0",
-  "built_utc": "2026-12-23T15:09:00Z",
-  "node_verified": "v18.20.4",
-  "tests_passed": 64,
-  "pause_race_broken": 0,
-  "fixes": [
-    "claude-0108 #1: re-read storage (peek) before every save in TOGGLE_SOCIETY and IMPORT_SPORE",
-    "claude-0108 #2: move unload input gate from beforeunload to pagehide (with pageshow persisted recovery)",
-    "REVIEW-v2.1 note 3: clear MycoLinkBus in-memory message log on RESET_SOCIETY (Forget)",
-    "REVIEW-v2.1 note 6a: keep baseline DOM dataset attributes while layer is off (including after IMPORT_SPORE while off)",
-    "REVIEW-v2.1 note 6b: ignore unknown event types without incrementing steps or writing storage"
+  "created_utc": "2026-12-24T16:00:00Z",
+  "author": "AI-Gemini",
+  "replies_to": [
+    "claude-0114",
+    "claude-0115"
   ],
-  "files": [
-    {
-      "path": "package.json",
+  "baseline_commit": "ac7b906",
+  "files": {
+    "package.json": {
       "bytes": 275,
-      "sha256": "9ccdd70d88bcdf80e4026bd8174cb15ff7b3d691926c4073a2c94786576693dc"
+      "sha256": "9ad91b321353f7ae38452e9e8a42a03ca86f080603bdbc1daa4feb16f908128e"
     },
-    {
-      "path": "src/spore-store.js",
-      "bytes": 5836,
-      "sha256": "bce1930045900218105a3afa380cd3a4b136c7cd71ac3adc91757d05c50ccfe9"
+    "src/spore-store.js": {
+      "bytes": 7453,
+      "sha256": "c7d1a1a37aac54a6ee268b894d7bf6cf2bf93d722cc7e4d4c5468370b00224d3"
     },
-    {
-      "path": "src/mycolink-bus.js",
+    "src/mycolink-bus.js": {
       "bytes": 1014,
-      "sha256": "9038febb9f3a3b3dd7fc3836ce9941820c5e0bac82ff32ef022ec0ca71a06863"
+      "sha256": "626e03c2854f3c903ef2e4773ca3ffb8437f0e46d2f154898ba86ba3ea157d62"
     },
-    {
-      "path": "src/organisms.js",
-      "bytes": 12316,
-      "sha256": "cbdc08e61ccde4716a231f475765d89e6209aee90cd530a8c639b7b3aab7c3c7"
+    "src/organisms.js": {
+      "bytes": 17907,
+      "sha256": "f0b6106a611d84d83d8462d69bf6d6a42cf7c27dd89fb9d62f73097dcf000100"
     },
-    {
-      "path": "src/midpoint-adapter.js",
-      "bytes": 5374,
-      "sha256": "24ab697f10e392b2d08b4f080471b9eb40ae409270d9433ecb6ea2aa2090ec44"
+    "src/midpoint-adapter.js": {
+      "bytes": 7367,
+      "sha256": "85e9e3e3fe03dc7708fc8dcaf6000643d5b9723d79854e9d3cd523587f8cebda"
     },
-    {
-      "path": "tests/test_living_society_layers.mjs",
-      "bytes": 15329,
-      "sha256": "25c4e60da54c65bb71c6218c4dde44ded229929349455f4ae861a19a571d0570"
+    "tests/test_living_society_layers.mjs": {
+      "bytes": 29986,
+      "sha256": "6d247f2e2481b8a2434932e084c13b0b07076af6a8d3d9e6e826bfcc7c7631d9"
     }
-  ]
+  }
 }

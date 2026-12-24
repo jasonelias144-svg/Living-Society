@@ -1,9 +1,10 @@
-/* Layer 0: Persistence & Spore Codec (Repository Pattern) — v2.2
+/* Layer 0: Persistence & Spore Codec (Repository Pattern) — v2.4
  * CC0-1.0 · Zero dependencies · Zero DOM access · Format: spore-v1
- * Proposed local state format for browser export/import. No other app
- * reads spore-v1 yet; adoption by Open Jam or Open Worlds is up to their leads.
+ * Includes readOfferedSpore() for Handbook Decisions 0028 & 0029:
+ * pure, stateless, 1,024-char cap, deeply frozen non-identifying signals.
  */
 export const SPORE_SCHEMA_VERSION = 1;
+export const SPORE_MAX_LENGTH = 1024;
 export const VOICE_COUNT = 9; // Matches the 9 midpoint voices (I..IX)
 export const DEFAULT_STORAGE_KEY = "open_project_living_society_v1";
 
@@ -101,7 +102,7 @@ export function encodeSpore(state) {
 
 export function decodeSpore(rawStr) {
   const trimmed = String(rawStr || "").trim();
-  if (!trimmed || trimmed.length > 1024) {
+  if (!trimmed || trimmed.length > SPORE_MAX_LENGTH) {
     throw new Error("Invalid spore length");
   }
   const jsonText = trimmed.startsWith("{") ? trimmed : fromBase64(trimmed);
@@ -125,6 +126,47 @@ export function decodeSpore(rawStr) {
       tonic: Number(obj.nt) / 100,
       phasic: Number(obj.np) / 100
     }
+  });
+}
+
+/* Decisions 0028 & 0029: Pure, side-effect-free reader for a visitor-offered Spore.
+ * - Matches decodeSpore's 1,024-character limit (single limit across the library).
+ * - Never writes storage, never touches network, never throws.
+ * - Returns a deeply frozen snapshot of non-identifying ambient signals (no name,
+ *   no timestamps, no text, no session/step counters) with visibility: "visitor-only".
+ */
+export function readOfferedSpore(rawStr) {
+  const trimmed = typeof rawStr === "string" ? rawStr.trim() : "";
+  if (!trimmed || trimmed.length > SPORE_MAX_LENGTH) {
+    return Object.freeze({ ok: false, reason: "invalid-length" });
+  }
+  let s;
+  try {
+    s = decodeSpore(trimmed);
+  } catch (_err) {
+    return Object.freeze({ ok: false, reason: "malformed-spore" });
+  }
+
+  const ranked = s.myconet.conductance
+    .map((weight, idx) => ({ idx, weight }))
+    .sort((a, b) => (b.weight !== a.weight ? b.weight - a.weight : a.idx - b.idx));
+  const dominantVoices = Object.freeze([ranked[0].idx, ranked[1].idx]);
+  const poleBalance = Math.round(s.myconet.shuttleU * 100) / 100;
+  const tempo = s.glion.eFast < 0.35 ? "calm" : (s.glion.eFast < 0.65 ? "steady" : "brisk");
+  const depth = s.glion.gSlow < 0.35 ? "light" : (s.glion.gSlow < 0.58 ? "balanced" : "deep");
+  const curiosity = s.neuromod.phasic > s.neuromod.tonic ? "explore" : "focus";
+
+  return Object.freeze({
+    ok: true,
+    visibility: "visitor-only",
+    signals: Object.freeze({
+      dominantVoices,
+      poleBalance,
+      tempo,
+      depth,
+      curiosity,
+      axis: s.axis
+    })
   });
 }
 

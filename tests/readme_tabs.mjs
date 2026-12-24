@@ -28,6 +28,7 @@
  * technical lead for version 2.3, whose adapter keeps tabs in step itself,
  * 2026-12-23.
  */
+import "./node-channel.mjs"; // see that file: lets the test end under Node
 import fs from "node:fs";
 import { attachLivingSocietyToMidpoint } from "../src/midpoint-adapter.js";
 import { DEFAULT_STORAGE_KEY, createBaselineState } from "../src/spore-store.js";
