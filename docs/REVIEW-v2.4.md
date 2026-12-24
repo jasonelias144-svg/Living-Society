@@ -108,15 +108,21 @@ New:
     four constants) are plain values, unchanged. The inputs, made in the
     sandbox, reach every branch of the reader (a returning visitor, an axis
     off the middle, each tempo, depth and curiosity, a tie in the ranking)
-    and both refusals. Every result holds only its expected keys, all plain
+    and each way decoding can fail. All of this is compared after every
+    call, not only after the last. Every result holds only its expected keys, all plain
     data properties of the expected types, frozen, on watched prototypes;
     the same code reads the same before and after other codes and as
-    outside the sandbox; and the module exports only its eleven names. Its
-    limits: an object none of the roots reaches, and code written to get
-    round the sandbox, are left to review; it is not a page; and it sees
-    only the branches its inputs reach. The fourth, fifth and sixth reviews
-    each found ways the check before them could be beaten; their mutants
-    are breaks below.
+    outside the sandbox; and the module exports only its eleven names. What
+    it can't see: values a function holds in a closure, other than the
+    module's top-level bindings; the internal state of built-ins other than
+    the RegExp statics; objects of this context's that none of the roots
+    reaches (its SyntaxError, its ReferenceError, the iterator helpers'
+    prototypes); code that tells the sandbox from a page (top-level `this`,
+    the two realms, error stacks) or uses V8's stack-trace API; and branches
+    the inputs don't take. It catches ordinary mistakes; it doesn't prove
+    the reader keeps nothing, and the review still reads every line. The
+    fourth to seventh reviews each found ways the check before them could be
+    beaten; their mutants are breaks below.
   - `readOfferedSpore` and `decodeSpore` share the 1,024-character limit, and
     a longer code is refused as `invalid-length`;
   - the channel carries only `{ type: "FORGET", storageKey }`, and only after
@@ -148,14 +154,15 @@ New:
   two-tab cases of the README's example, and 6 race cases. `readme_tabs` only
   gained the import of `node-channel.mjs`; `pause_race` gained it and a sixth
   case, Turn on with `adoptHeld` in a tab that holds no import.
-- **`tests/breaks.py`:** 108 deliberate breaks, each caught by the test meant
-  to catch it:
+- **`tests/breaks.py`:** 109 deliberate breaks, each caught by the test meant
+  to catch it (each break of the reader names the assertion it must fail
+  on, so the script checks that too):
   - 35 unchanged from 2.3;
   - 7 rewritten for 2.4's code (an import saved while off, no size limit,
     events learned while off, Forget leaving the message log, and three on
     where Turn on starts from);
-  - 66 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
-    (thirty-eight, including one that hands over the step count, one that
+  - 67 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
+    (thirty-nine, including one that hands over the step count, one that
     looks at storage, one that throws, one that makes a request through
     `Image`, one that keeps codes in an export, one that checks the limit
     after base64 decoding; the fourth review's ten: a request deferred by a
@@ -172,10 +179,12 @@ New:
     or only one that fails to parse, a code hung on this context's `BigInt`,
     the array iterator's prototype or `TypeError`, a helper prototype's
     prototype swapped, a bigint counter in the module, and a dominant voice
-    replaced by the code), the channel (nine, one a Forget posted on a moment later),
+    replaced by the code; and the seventh review's one, a module variable
+    that keeps the last code's session count, starting from the baseline's,
+    which the check now catches by comparing after every call), the channel (nine, one a Forget posted on a moment later),
     a refused write (three), a refused Forget (seven), and a held import
-    (nine). Each of the thirty reader breaks from the three reviews fails on
-    the assertion meant for it;
+    (nine). Each of the thirty-one reader breaks from the four reviews fails
+    on the assertion meant for it;
   - 1 retired: "the README's page marks an import from whether the layer is
     on, not whether it was saved". In 2.4 the layer turns itself off
     whenever a write is refused, so after an import "not saved" and "not on"

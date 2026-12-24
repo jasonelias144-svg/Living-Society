@@ -20,14 +20,19 @@
  * expressions, promises, bigints, symbols, array and string iterators, and
  * TypeError and RangeError). So is a change to the legacy RegExp statics
  * (RegExp.input and the rest). V8's inspector lists the bindings the
- * module's functions keep (its top-level constants), with their values.
+ * reader keeps (the module's top-level constants), with their values. The
+ * caller compares all of these after every call.
  *
- * Its limits: an object of this context's that none of those roots reaches
- * (its SyntaxError, say), and code written to get round the sandbox (V8's
- * stack-trace API, say), are left to review. It is not a page: an unknown
- * global reads as undefined rather than throwing, and the module's top-level
- * functions are properties of the global, not module bindings. And it sees
- * only the branches the caller's inputs reach.
+ * It is not a page: an unknown global reads as undefined rather than
+ * throwing, and the module's top-level functions are properties of the
+ * global, not module bindings. What it can't see: values a function holds in a closure, other than
+ * the module's top-level bindings; the internal state of built-ins other
+ * than the RegExp statics; objects of this context's that none of the roots
+ * reaches (its SyntaxError, its ReferenceError, the iterator helpers'
+ * prototypes); code that tells the sandbox from a page (top-level `this`,
+ * the two realms, error stacks) or uses V8's stack-trace API; and branches
+ * the inputs don't take. It catches ordinary mistakes; it doesn't prove the
+ * reader keeps nothing, and the review still reads every line.
  *
  * Written by Claude (AI), technical lead, 2026-12-24.
  */

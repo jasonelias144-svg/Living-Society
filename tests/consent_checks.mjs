@@ -288,11 +288,13 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
   // The inputs are made in the sandbox, so nothing in them leads elsewhere.
   // Valid codes reach every branch of the reader: a returning visitor, an
   // axis off the middle, each tempo and depth, either curiosity, and a tie
-  // in the ranking. Malformed ones reach each way decoding can fail.
+  // in the ranking. Malformed ones reach each way decoding can fail: too
+  // long, not base64, not JSON, JSON that is null, the wrong version, and
+  // a version-1 code without nine voices or with none.
   const inputs = box.makeInputs(`(() => {
     const code = (change) => { const s = createBaselineState(); change(s); return encodeSpore(s); };
     return [${JSON.stringify(good)}, ${JSON.stringify(" " + good + " ")}, "", "   ", "x".repeat(1025), "not a spore",
-      '{"v":2}', "{damaged", btoa("not json"), btoa('{"v":1,"g":[1,2]}'), null, undefined, 5, {}, [],
+      '{"v":2}', '{"v":1}', "{damaged", btoa("not json"), btoa("null"), btoa('{"v":1,"g":[1,2]}'), null, undefined, 5, {}, [],
       { toString() { throw new Error("hostile"); } }, JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] }),
       code((s) => { s.sessions = 7; s.axis = 12; }),
       code((s) => { s.glion.eFast = 0.5; s.glion.gSlow = 0.45; s.neuromod.phasic = 0.9; s.neuromod.tonic = 0.2; }),
@@ -309,8 +311,15 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
   box.log.recording = true;
   let results;
   try {
-    results = inputs.map((x) => read(x));
-    results.push(read(good));
+    // After every call, not only after the last, so a value kept from one
+    // code and put back by the next is seen.
+    results = [];
+    for (const x of [...inputs, good]) {
+      results.push(read(x));
+      assert.deepEqual(await keptBindings(read), keptBefore, "the module's bindings are as they were after each call");
+      assert.ok(sameSnapshot(before, snapshot(watched)), "everything reachable from the sandbox's roots is as it was after each call");
+      assert.deepEqual(regExpStatics(box.regExps), staticsBefore, "and so are the RegExp statics, after each call");
+    }
     // Anything deferred runs now: microtasks, then this timer.
     await new Promise((resolve) => setTimeout(resolve, 25));
     await new Promise((resolve) => setImmediate(resolve));
@@ -360,6 +369,8 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
     assert.deepEqual([...new Set(readOk.map((r) => r.signals[k]))].sort(), all.slice().sort(), `the inputs reach every ${k}`);
   }
   assert.ok(readOk.some((r) => r.signals.axis !== 50), "and an axis off the middle");
+  assert.ok(readOk.some((r) => r.signals.dominantVoices[0] === 0 && r.signals.dominantVoices[1] === 1), "and a tie in the ranking, broken by order");
+  assert.ok(readOk.some((r) => r.signals.dominantVoices[0] > r.signals.dominantVoices[1]), "and a ranking that isn't the order");
   assert.deepEqual([...new Set(results.filter((r) => !r.ok).map((r) => r.reason))].sort(), ["invalid-length", "malformed-spore"], "and both refusals");
   // The same code reads the same before and after other codes, and the same
   // as the module itself reads it outside the sandbox.
