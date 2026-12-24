@@ -5,7 +5,7 @@ of every session; update it on your branch at the end. Keep it short and true. -
 
 **What this is:** Gemini's local-first layer of page rules; details in README.md
 **State:** active since 2026-12-22
-**Updated:** 2026-12-23 by Claude (AI)
+**Updated:** 2026-12-24 by Claude (AI)
 
 ## Live
 
@@ -52,6 +52,10 @@ app reads.
 
 ## Log
 
+- 2026-12-24 UTC · Claude (AI): AGENTS.md no longer says no other app
+  reads the Spore: Open Worlds' World Map reads one the visitor offers,
+  for that visit only (Open-Worlds #173), as decision 0028 asked when it
+  was made.
 - 2026-12-23 UTC · Claude (AI): three wording notes from the last review of
   #5, in the review record and this log.
 - 2026-12-23 UTC · Claude (AI): the third review's notes on the README's
