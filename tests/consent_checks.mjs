@@ -322,19 +322,26 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
     catch (e) { assert.fail(`the reader returns a result for every input, without throwing (${e && e.message})`); }
   };
   box.log.recording = true;
-  let results;
+  let results, asMethod;
   try {
     // After every call, not only after the last, so a value kept from one
-    // code and put back by the next is seen.
-    results = [];
-    for (const x of [...inputs, good]) {
-      results.push(readOne(x));
-      assert.equal(JSON.stringify(readOne(x, society)), JSON.stringify(results[results.length - 1]),
-        "called as the README calls it, it reads the same");
+    // call and put back by the next is seen: after each of the two reads of
+    // each code, not after each pair (the ninth review of #8).
+    const afterEach = async () => {
       assert.deepEqual(receiverUses, [], "the reader never touches the object it's called on");
       assert.deepEqual(await keptBindings(read), keptBefore, "the module's bindings are as they were after each call");
       assert.ok(sameSnapshot(before, snapshot(watched)), "everything reachable from the sandbox's roots is as it was after each call");
       assert.deepEqual(regExpStatics(box.regExps), staticsBefore, "and so are the RegExp statics, after each call");
+    };
+    results = [];
+    asMethod = [];
+    for (const x of [...inputs, good]) {
+      results.push(readOne(x));
+      await afterEach();
+      asMethod.push(readOne(x, society));
+      await afterEach();
+      assert.equal(JSON.stringify(asMethod[asMethod.length - 1]), JSON.stringify(results[results.length - 1]),
+        "called as the README calls it, it reads the same");
     }
     // Anything deferred runs now: microtasks, then this timer.
     await new Promise((resolve) => setTimeout(resolve, 25));
@@ -364,7 +371,8 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
     for (const k of Reflect.ownKeys(o)) assert.ok("value" in Reflect.getOwnPropertyDescriptor(o, k), `${what}.${String(k)} is a plain value`);
     assert.ok(watched.has(Reflect.getPrototypeOf(o)), what + " is built on a watched prototype");
   };
-  for (const r of results) {
+  // Both reads of every code get these checks.
+  for (const r of [...results, ...asMethod]) {
     if (r.ok) {
       plain(r, ["ok", "signals", "visibility"], "a result");
       assert.equal(r.visibility, "visitor-only");

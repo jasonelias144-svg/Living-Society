@@ -104,8 +104,9 @@ New:
     as the README calls it, `society.readOfferedSpore(code)`, on an object
     shaped like the society that records any use of it. The reader must
     read the same both ways and never touch that object; comparing the two
-    reads every result, so a getter on one runs while the sandbox records. Everything reachable from the sandbox's roots
-    (the module, the inputs, the other context's globals, and this
+    reads every result, so a getter on one runs while the sandbox records.
+    Everything reachable from the sandbox's roots (the module, the inputs,
+    the other context's globals, and this
     context's built-ins reached through literals and the errors the engine
     makes) is as it was, property by property, with each object's prototype;
     so are the RegExp statics; and the bindings V8 lists for the reader (its
@@ -113,10 +114,10 @@ New:
     sandbox, reach every branch of the reader (a returning visitor, an axis
     off the middle, each tempo, depth and curiosity, a tie in the ranking)
     and each way decoding can fail. All of this is compared after every
-    call, not only after the last. Every result holds only its expected
-    keys, all plain data properties of the expected types, frozen, on
-    watched prototypes;
-    the same code reads the same before and after other codes and as
+    call (after each of the two reads of each code, not only after the
+    last). The results of both reads hold only their expected keys, all
+    plain data properties of the expected types, frozen, on watched
+    prototypes; the same code reads the same before and after other codes and as
     outside the sandbox; and the module exports only its eleven names. What
     it can't see: values a function holds in a closure, other than the
     module's top-level bindings; the internal state of built-ins other than
@@ -126,7 +127,7 @@ New:
     the two realms, error stacks) or uses V8's stack-trace API; and branches
     the inputs don't take. It catches ordinary mistakes; it doesn't prove
     the reader keeps nothing, and the review still reads every line. The
-    fourth to eighth reviews each found ways the check before them could be
+    fourth to ninth reviews each found ways the check before them could be
     beaten; their mutants are breaks below.
   - `readOfferedSpore` and `decodeSpore` share the 1,024-character limit, and
     a longer code is refused as `invalid-length`;
@@ -159,15 +160,15 @@ New:
   two-tab cases of the README's example, and 6 race cases. `readme_tabs` only
   gained the import of `node-channel.mjs`; `pause_race` gained it and a sixth
   case, Turn on with `adoptHeld` in a tab that holds no import.
-- **`tests/breaks.py`:** 112 deliberate breaks, each caught by the test meant
+- **`tests/breaks.py`:** 113 deliberate breaks, each caught by the test meant
   to catch it (each break of the reader names the assertion it must fail
   on, so the script checks that too):
   - 35 unchanged from 2.3;
   - 7 rewritten for 2.4's code (an import saved while off, no size limit,
     events learned while off, Forget leaving the message log, and three on
     where Turn on starts from);
-  - 70 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
-    (forty-two, including one that hands over the step count, one that
+  - 71 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
+    (forty-three, including one that hands over the step count, one that
     looks at storage, one that throws, one that makes a request through
     `Image`, one that keeps codes in an export, one that checks the limit
     after base64 decoding; the fourth review's ten: a request deferred by a
@@ -189,11 +190,12 @@ New:
     which the check now catches by comparing after every call; and the
     eighth review's three, a code kept on, imported through or logged on
     the bus of the object the reader is called on, which the check now
-    catches by calling it as the README does), the channel (nine, one a
-    Forget posted on a moment later),
-    a refused write (three), a refused Forget (seven), and a held import
-    (nine). Each of the thirty-four reader breaks from the five reviews fails
-    on the assertion meant for it;
+    catches by calling it as the README does; and the ninth review's one,
+    a code one call keeps and the next clears, which the check catches by
+    comparing after each of the two reads), the channel (nine, one a Forget
+    posted on a moment later), a refused write (three), a refused Forget
+    (seven), and a held import (nine). Each of the thirty-five reader
+    breaks from the six reviews fails on the assertion meant for it;
   - 1 retired: "the README's page marks an import from whether the layer is
     on, not whether it was saved". In 2.4 the layer turns itself off
     whenever a write is refused, so after an import "not saved" and "not on"

@@ -470,6 +470,12 @@ BREAKS = [
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n",
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (this && this.bus && typeof this.bus.recordPacket === \"function\") this.bus.recordPacket(\"spore-reader\", \"page\", { offered: trimmed });\n",
      CONSENT, "the reader never touches the object it's called on"),
+    # From the ninth review of version 2.4: state one call sets and the
+    # next clears, seen only when the checks run after every call.
+    ("the reader keeps a code until the next call clears it (the ninth review of #8)", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n",
+     "let pendingCode = null;\nexport function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  pendingCode = pendingCode === trimmed ? null : trimmed;\n",
+     CONSENT, "the module's bindings are as they were after each call"),
 ]
 
 # Retired for version 2.4: no longer a break, because the layer now turns

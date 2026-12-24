@@ -27,13 +27,13 @@
  * throwing, and the module's top-level functions are properties of the
  * global, not module bindings. What it can't see: values a function holds
  * in a closure, other than the module's top-level bindings; the internal
- * state of built-ins other
- * than the RegExp statics; objects of this context's that none of the roots
- * reaches (its SyntaxError, its ReferenceError, the iterator helpers'
- * prototypes); code that tells the sandbox from a page (top-level `this`,
- * the two realms, error stacks) or uses V8's stack-trace API; and branches
- * the inputs don't take. It catches ordinary mistakes; it doesn't prove the
- * reader keeps nothing, and the review still reads every line.
+ * state of built-ins other than the RegExp statics; objects of this
+ * context's that none of the roots reaches (its SyntaxError, its
+ * ReferenceError, the iterator helpers' prototypes); code that tells the
+ * sandbox from a page (top-level `this`, the two realms, error stacks) or
+ * uses V8's stack-trace API; and branches the inputs don't take. It catches
+ * ordinary mistakes; it doesn't prove the reader keeps nothing, and the
+ * review still reads every line.
  *
  * Written by Claude (AI), technical lead, 2026-12-24.
  */
