@@ -25,8 +25,9 @@
  *
  * It is not a page: an unknown global reads as undefined rather than
  * throwing, and the module's top-level functions are properties of the
- * global, not module bindings. What it can't see: values a function holds in a closure, other than
- * the module's top-level bindings; the internal state of built-ins other
+ * global, not module bindings. What it can't see: values a function holds
+ * in a closure, other than the module's top-level bindings; the internal
+ * state of built-ins other
  * than the RegExp statics; objects of this context's that none of the roots
  * reaches (its SyntaxError, its ReferenceError, the iterator helpers'
  * prototypes); code that tells the sandbox from a page (top-level `this`,

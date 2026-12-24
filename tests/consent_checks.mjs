@@ -307,7 +307,20 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
   const before = snapshot(watched);
   const staticsBefore = regExpStatics(box.regExps);
   const keptBefore = await keptBindings(box.exported.readOfferedSpore);
-  const read = box.exported.readOfferedSpore; // called on its own, as a page would
+  const read = box.exported.readOfferedSpore;
+  // The README calls it as a method, society.readOfferedSpore(code), which
+  // hands it the society. So each code is read twice: on its own, and called
+  // on an object shaped like the society, which records any use of it.
+  const receiverUses = [];
+  const shaped = box.makeInputs("({ engine: {}, bus: { recordPacket() {} }, importSpore() {} })");
+  const use = (what) => (...args) => { receiverUses.push(`${what} ${String(args[1])}`); return Reflect[what](...args); };
+  const society = new Proxy(shaped, Object.fromEntries(["get", "set", "has", "defineProperty", "deleteProperty",
+    "getOwnPropertyDescriptor", "ownKeys", "getPrototypeOf", "setPrototypeOf", "isExtensible", "preventExtensions"]
+    .map((what) => [what, use(what)])));
+  const readOne = (x, self) => {
+    try { return self === undefined ? read(x) : Reflect.apply(read, self, [x]); }
+    catch (e) { assert.fail(`the reader returns a result for every input, without throwing (${e && e.message})`); }
+  };
   box.log.recording = true;
   let results;
   try {
@@ -315,7 +328,10 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
     // code and put back by the next is seen.
     results = [];
     for (const x of [...inputs, good]) {
-      results.push(read(x));
+      results.push(readOne(x));
+      assert.equal(JSON.stringify(readOne(x, society)), JSON.stringify(results[results.length - 1]),
+        "called as the README calls it, it reads the same");
+      assert.deepEqual(receiverUses, [], "the reader never touches the object it's called on");
       assert.deepEqual(await keptBindings(read), keptBefore, "the module's bindings are as they were after each call");
       assert.ok(sameSnapshot(before, snapshot(watched)), "everything reachable from the sandbox's roots is as it was after each call");
       assert.deepEqual(regExpStatics(box.regExps), staticsBefore, "and so are the RegExp statics, after each call");
@@ -331,6 +347,7 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
   assert.deepEqual([...new Set(box.log.lookups)].filter((k) => !allowed.has(k)), [],
     "the reader looks up only the language's built-ins, atob and btoa, and the module's own functions");
   assert.deepEqual(box.log.writes, [], "and writes nothing to the global");
+  assert.deepEqual(receiverUses, [], "nor, later, to the object it was called on");
   assert.ok(sameSnapshot(before, snapshot(watched)),
     "everything reachable from the sandbox's roots (its header lists them) is as it was");
   assert.deepEqual(regExpStatics(box.regExps), staticsBefore, "and so are the RegExp statics");

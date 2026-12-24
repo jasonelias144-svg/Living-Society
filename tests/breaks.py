@@ -201,7 +201,7 @@ BREAKS = [
     ("readOfferedSpore throws on an input that isn't text", STORE,
      "const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
      "const trimmed = String(rawStr).trim();",
-     CONSENT, "never throws"),
+     CONSENT, "the reader returns a result for every input, without throwing"),
     ("the channel carries the visitor's state", ADAPTER,
      "        channel.postMessage({ type: \"FORGET\", storageKey });",
      "        channel.postMessage({ type: \"FORGET\", storageKey, state: engine.getState() });",
@@ -390,7 +390,9 @@ BREAKS = [
     ("the result stores the code through a getter", STORE,
      "      tempo,\n      depth,",
      "      get tempo() { try { localStorage.setItem(\"offered\", trimmed); } catch (_e) {} return tempo; },\n      depth,",
-     CONSENT, "its signals.tempo is a plain value"),
+     # The comparison of the two ways of calling it reads every result, so
+     # the getter runs while the sandbox records (the eighth review of #8).
+     CONSENT, "the reader looks up only the language's built-ins, atob and btoa, and"),
     ("the dominant voices carry the code, hidden", STORE,
      "const dominantVoices = Object.freeze([ranked[0].idx, ranked[1].idx]);",
      "const dominantVoices = Object.freeze(Object.defineProperty([ranked[0].idx, ranked[1].idx], \"code\", { value: trimmed }));",
@@ -454,6 +456,20 @@ BREAKS = [
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (!trimmed || trimmed.length > SPORE_MAX_LENGTH) {\n    return Object.freeze({ ok: false, reason: \"invalid-length\" });\n  }\n  let s;\n  try {\n    s = decodeSpore(trimmed);\n  } catch (_err) {\n    return Object.freeze({ ok: false, reason: \"malformed-spore\" });\n  }\n\n  const ranked = s.myconet.conductance",
      "let offeredSessions = 1;\nexport function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (!trimmed || trimmed.length > SPORE_MAX_LENGTH) {\n    return Object.freeze({ ok: false, reason: \"invalid-length\" });\n  }\n  let s;\n  try {\n    s = decodeSpore(trimmed);\n  } catch (_err) {\n    return Object.freeze({ ok: false, reason: \"malformed-spore\" });\n  }\n\n  offeredSessions = s.sessions;\n  const ranked = s.myconet.conductance",
      CONSENT, "the module's bindings are as they were after each call"),
+    # From the eighth review of version 2.4: the README calls the reader as
+    # society.readOfferedSpore(code), which hands it the society.
+    ("the reader keeps the code on the object it's called on (the eighth review of #8)", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (this && typeof this === \"object\") this.lastOffered = trimmed;\n",
+     CONSENT, "the reader never touches the object it's called on"),
+    ("the reader imports the code through the object it's called on (the eighth review of #8)", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (this && typeof this.importSpore === \"function\") this.importSpore(trimmed);\n",
+     CONSENT, "the reader never touches the object it's called on"),
+    ("the reader logs the code on the bus of the object it's called on (the eighth review of #8)", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (this && this.bus && typeof this.bus.recordPacket === \"function\") this.bus.recordPacket(\"spore-reader\", \"page\", { offered: trimmed });\n",
+     CONSENT, "the reader never touches the object it's called on"),
 ]
 
 # Retired for version 2.4: no longer a break, because the layer now turns
