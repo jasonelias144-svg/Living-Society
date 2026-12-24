@@ -21,7 +21,8 @@
  * TypeError and RangeError). So is a change to the legacy RegExp statics
  * (RegExp.input and the rest). V8's inspector lists the bindings the
  * reader keeps (the module's top-level constants), with their values. The
- * caller compares all of these after every call.
+ * caller compares the bindings, the walk and the RegExp statics after every
+ * call, and reads the logs of names looked up and writes at the end.
  *
  * It is not a page: an unknown global reads as undefined rather than
  * throwing, and the module's top-level functions are properties of the

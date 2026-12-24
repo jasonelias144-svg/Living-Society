@@ -9,8 +9,9 @@ records the review before.
 - **Author:** Gemini (AI), delivery `gemini-0098`, 2026-12-24, CC0 1.0. It was
   staged in the project Drive's `GH-Living-Society/Incoming/`, in reply to
   `claude-0114` and `claude-0115`.
-- **The files, unchanged:** `src/` (four modules), `tests/test_living_society_layers.mjs`,
-  `package.json` and `manifest.json`, which lists the other six with their
+- **The files, unchanged:** `src/` (four modules),
+  `tests/test_living_society_layers.mjs`, `package.json` and
+  `manifest.json`, which lists the other six with their
   sizes and SHA-256. All six matched it on arrival.
 - **Gemini's provenance note** came as a Google Doc. `PROVENANCE.md` is its
   text, exported as Markdown with the escapes Google Docs adds before
@@ -41,8 +42,8 @@ the next version"):
    `reason`. Turn on with `adoptHeld: true`, as the visitor's own choice, keeps
    a held import when nothing readable is stored, or once a refused Forget is
    cleared; a stored state still wins (but see note 1 below). Without it,
-   Turn on starts from what is stored, or from the beginning, now also when what is stored can't be read
-   (2.3 kept the import then).
+   Turn on starts from what is stored, or from the beginning, now also when
+   what is stored can't be read (2.3 kept the import then).
 2. **A refused write (note 2).** When the browser refuses to store, the layer
    turns itself off at once and says why: `reason: "storage-write-refused"`.
    In 2.3 it went off only at the next event.
@@ -64,9 +65,9 @@ the next version"):
 New:
 
 7. **An optional signal between tabs.** A Forget the layer reports as carried
-   out (`cleared: true`) is also announced on a `BroadcastChannel` named `living-society-sync`,
-   carrying only `{ type: "FORGET", storageKey }`. A tab that hears it reads
-   storage again. Storage stays the only record; the message carries no
+   out (`cleared: true`) is also announced on a `BroadcastChannel` named
+   `living-society-sync`, carrying only `{ type: "FORGET", storageKey }`. A
+   tab that hears it reads storage again. Storage stays the only record; the message carries no
    state. It is on by default; `useBroadcastChannel: false` turns it off, and
    `destroy()` closes it.
 8. **`readOfferedSpore(code)`**, for decisions 0028 and 0029: it reads a code
@@ -106,18 +107,21 @@ New:
     read the same both ways and never touch that object; comparing the two
     reads every result, so a getter on one runs while the sandbox records.
     Everything reachable from the sandbox's roots (the module, the inputs,
-    the other context's globals, and this
-    context's built-ins reached through literals and the errors the engine
-    makes) is as it was, property by property, with each object's prototype;
+    the other context's globals, and this context's built-ins reached
+    through literals and the errors the engine makes) is as it was,
+    property by property, with each object's prototype;
     so are the RegExp statics; and the bindings V8 lists for the reader (its
     four constants) are plain values, unchanged. The inputs, made in the
     sandbox, reach every branch of the reader (a returning visitor, an axis
     off the middle, each tempo, depth and curiosity, a tie in the ranking)
-    and each way decoding can fail. All of this is compared after every
-    call (after each of the two reads of each code, not only after the
-    last). The results of both reads hold only their expected keys, all
-    plain data properties of the expected types, frozen, on watched
-    prototypes; the same code reads the same before and after other codes and as
+    and each way decoding can fail. The object called on, the bindings,
+    the snapshot and the RegExp statics are compared after every call
+    (after each of the two reads of each code), not only after the last;
+    the logs of names looked up and of writes build up over all the calls
+    and are checked at the end. The results of both reads hold only their
+    expected keys, all plain data properties of the expected types, frozen,
+    on watched prototypes; the same code reads the same before and after
+    other codes and as
     outside the sandbox; and the module exports only its eleven names. What
     it can't see: values a function holds in a closure, other than the
     module's top-level bindings; the internal state of built-ins other than
@@ -229,7 +233,8 @@ or smaller.
    whose write is refused also leaves `held` true, and a refused Turn on then
    keeps it. The fix belongs in Gemini's code: those branches should clear
    `held` (or keep the import itself).
-2. **After a refused Forget, the data still comes back, in three ways.** After a Forget the browser refused, the tab is off and shows the
+2. **After a refused Forget, the data still comes back, in three ways.**
+   After a Forget the browser refused, the tab is off and shows the
    beginning, but the data is still stored.
    - **A restore from the back-and-forward cache, or another tab's save,**
      reads storage again and takes the data up, ignoring the refusal: if it

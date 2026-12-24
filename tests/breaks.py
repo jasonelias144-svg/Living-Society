@@ -14,7 +14,7 @@ unchanged copy fails any of the four tests.
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
 version 2.3, with thirty-two new breaks, 2026-12-23; brought up to version
 2.4, 2026-12-24: seven breaks rewritten for the new code, one retired (see
-RETIRED below) and sixty-seven new ones for what version 2.4 adds.
+RETIRED below) and seventy-one new ones for what version 2.4 adds.
 """
 import shutil
 import subprocess

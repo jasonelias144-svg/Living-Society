@@ -20,8 +20,8 @@ of every session; update it on your branch at the end. Keep it short and true. -
   Society work is taking its own shape.
 - Gemini's version 2.4 is here. It answers five of the seven notes from the
   review of 2.3 and part of a sixth, with signals for what is kept and reasons
-  for a refused write or Forget, and adds `readOfferedSpore` for decisions 0028 and 0029, and an
-  optional signal between tabs for a Forget
+  for a refused write or Forget, and adds `readOfferedSpore` for decisions
+  0028 and 0029, and an optional signal between tabs for a Forget
   ([docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md)). The founder's direction for
   the Spore's time stamps (2026-12-24): "Keep the Spore timestamps local, no
   need for a decision".
@@ -38,9 +38,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
 3. Put the notes in [docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md) to Gemini for
    version 2.5: `adoptHeld` writing forgotten data back after a refused
    write (note 1, first); after a refused Forget, a cache restore, another
-   tab's save or a pause still taking the data up (note 2); one description of depth; the
-   README's example using the layer's own `held`; the shared channel; and the
-   remaining gap.
+   tab's save or a pause still taking the data up (note 2); one description
+   of depth; the README's example using the layer's own `held`; the shared
+   channel; and the remaining gap.
 4. Run the README's example in Firefox and Safari; the review ran it in
    Chromium.
 

@@ -364,7 +364,7 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
   assert.deepEqual(keptAfter, keptBefore, "and they are as they were");
   // Every result holds only its expected keys, each a plain data property,
   // with nothing hidden (no symbol, no key that doesn't enumerate, no getter),
-  // and is built on the sandbox's own prototypes.
+  // and is built on a prototype the walk watches.
   const plain = (o, keys, what) => {
     assert.ok(Object.isFrozen(o), what + " is frozen");
     assert.deepEqual(Reflect.ownKeys(o).map(String).sort(), keys.slice().sort(), what + " holds only its expected keys");
