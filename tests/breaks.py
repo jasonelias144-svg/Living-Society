@@ -13,7 +13,7 @@ unchanged copy fails any of the four tests.
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
 version 2.3, with thirty-two new breaks, 2026-12-23; brought up to version
 2.4, 2026-12-24: seven breaks rewritten for the new code, one retired (see
-RETIRED below) and twenty-one new ones for what version 2.4 adds.
+RETIRED below) and thirty new ones for what version 2.4 adds.
 """
 import shutil
 import subprocess
@@ -263,6 +263,38 @@ BREAKS = [
      "          baseState = (event.adoptHeld === true && held) ? state : createBaselineState();",
      "          baseState = held ? state : createBaselineState();",
      CONSENT, "adopts it only when asked"),
+    # From the second review of version 2.4.
+    ("after a refused Forget, an import without enable is treated like one with it", ENGINE,
+     "if (event.enable !== true) {", "if (false) {",
+     CONSENT, "don't bring the data back into use"),
+    ("after a refused Forget is cleared, Turn on with adoptHeld adopts what isn't held", ENGINE,
+     "          const baseAfterRetry = (event.adoptHeld === true && held) ? state : createBaselineState();",
+     "          const baseAfterRetry = (event.adoptHeld === true) ? state : createBaselineState();",
+     CONSENT, "don't bring the data back into use"),
+    ("with nothing stored, Turn on with adoptHeld adopts what isn't held", ENGINE,
+     "} else if (event.adoptHeld === true && held) {", "} else if (event.adoptHeld === true) {",
+     RACE, "turns on with adoptHeld"),
+    ("adoptHeld counts for any truthy value", ENGINE,
+     "} else if (event.adoptHeld === true && held) {", "} else if (event.adoptHeld && held) {",
+     CONSENT, "adopts it only when asked"),
+    ("adoptHeld wins over a stored state", ENGINE,
+     "          if (snap.exists && snap.state) {\n            baseState = snap.state;",
+     "          if (snap.exists && snap.state && !(event.adoptHeld === true && held)) {\n            baseState = snap.state;",
+     CONSENT, "adopts it only when asked"),
+    ("a failed retry of a refused Forget shows the stored data", ENGINE,
+     "          if (!retryCleared) {\n            state = createBaselineState();",
+     "          if (!retryCleared) {\n            state = snap.state ? { ...snap.state, enabled: false } : createBaselineState();",
+     CONSENT, "don't bring the data back into use"),
+    ("the channel acts on any message with its key", ADAPTER,
+     "if (data && data.type === \"FORGET\" && data.storageKey === storageKey) {", "if (data && data.storageKey === storageKey) {",
+     CONSENT, "other messages are ignored"),
+    ("the channel opens even when turned off", ADAPTER,
+     "const useBC = opts.useBroadcastChannel !== false;", "const useBC = true;",
+     CONSENT, "no channel is opened"),
+    ("an off tab keeps a held code when it hears a Forget", ENGINE,
+     "      // Cross-tab Forget (or empty storage): clear in-memory message log (REVIEW-v2.3 #3)\n      state = createBaselineState();",
+     "      // Cross-tab Forget (or empty storage): clear in-memory message log (REVIEW-v2.3 #3)\n      if (held) return emitChange({ reason });\n      state = createBaselineState();",
+     CONSENT, "drops a code it held"),
 ]
 
 # Retired for version 2.4: no longer a break, because the layer now turns

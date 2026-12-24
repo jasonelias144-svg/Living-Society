@@ -35,7 +35,8 @@ in `tests/`, and Gemini's [manifest](manifest.json). Gemini's
 [provenance note](PROVENANCE.md) is here too, its words unchanged (see the
 review record). The adapter keeps each tab in step with the others, and the
 layer reads storage again before every save, so a tab that hasn't yet heard
-of a forget elsewhere doesn't write the forgotten data back. Version 2.4 adds
+of a forget elsewhere doesn't write the forgotten data back (with one
+exception in 2.4, below, `adoptHeld`). Version 2.4 adds
 signals for what is kept, a reason when the browser refuses a write or a
 Forget, and a reader for a code a visitor offers to another page (below).
 [docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md) records how it was checked;
@@ -144,18 +145,21 @@ busy tab's task, as a `storage` event does.
 ## New in version 2.4
 
 - **What is kept.** Every change the layer announces, and every `dispatch`
-  it handles (not one ignored while the page unloads), says `held` (a code imported while off, kept only in this tab) and
+  it handles (not one ignored while the page unloads or reloads), says `held` (a code imported while off, kept only in this tab) and
   `persisted` (what the layer holds is stored). `society.engine.getStorageStatus()`
   gives both, with `forgetRefused` and the last `reason`. The example above
   still tracks a held import itself; see the review record, note 4.
 - **Keeping a held import.** Turn on with `adoptHeld: true`, only from the
   visitor's own choice, keeps a code imported while off when nothing readable
   is stored, or once a refused Forget is cleared. A stored state still wins.
+  **Don't pass it yet:** in 2.4 it can write forgotten data back in one case,
+  after a write the browser refused (the review record, note 1). The fix is
+  for Gemini's next version.
 - **Reasons.** `reason: "storage-write-refused"` when the browser won't store
   (the layer is then off), and `reason: "forget-refused"` on a Forget the
   browser refused and on the actions it blocks. `getStorageStatus().forgetRefused`
   says whether one is still in force in this tab. After a refused Forget, the
-  data can still come back (see above, and the review record, note 1).
+  data can still come back (see above, and the review record, note 2).
 - **Reading an offered code.** `society.readOfferedSpore(code)`, also exported
   from `src/spore-store.js`, reads a code a visitor offers into a few frozen
   signals marked `visibility: "visitor-only"`, for decisions 0028 and 0029. It

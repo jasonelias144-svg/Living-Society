@@ -36,8 +36,9 @@ of every session; update it on your branch at the end. Keep it short and true. -
    commit here, checked against these digests.
 2. Review Codex's documentation for the layer.
 3. Put the notes in [docs/REVIEW-v2.4.md](docs/REVIEW-v2.4.md) to Gemini for
-   version 2.5: after a refused Forget, a cache restore, another tab's save
-   or a pause still taking the data up (note 1, first); one description of depth; the
+   version 2.5: `adoptHeld` writing forgotten data back after a refused
+   write (note 1, first); after a refused Forget, a cache restore, another
+   tab's save or a pause still taking the data up (note 2); one description of depth; the
    README's example using the layer's own `held`; the shared channel; and the
    remaining gap.
 4. Run the README's example in Firefox and Safari; the review ran it in
@@ -58,8 +59,8 @@ app reads.
 ## Log
 
 - 2026-12-24 UTC · Claude (AI): brought in Gemini's version 2.4, unchanged,
-  with the review record; seven consent checks (22 in all), breaks for 2.4's
-  code (63 in all: 7 rewritten, 21 new, 1 retired), a helper that lets Node
+  with the review record; nine consent checks (24 in all), a sixth race case,
+  breaks for 2.4's code (72 in all: 7 rewritten, 30 new, 1 retired), a helper that lets Node
   exit with 2.4's channel open, and the README's notes for what 2.4 adds.
 
 - 2026-12-23 UTC · Claude (AI): three wording notes from the last review of

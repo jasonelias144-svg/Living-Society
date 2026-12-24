@@ -40,8 +40,8 @@ the next version"):
    `engine.getStorageStatus()` gives both, with `forgetRefused` and the last
    `reason`. Turn on with `adoptHeld: true`, as the visitor's own choice, keeps
    a held import when nothing readable is stored, or once a refused Forget is
-   cleared; a stored state still wins. Without it, Turn on starts from what is
-   stored, or from the beginning, now also when what is stored can't be read
+   cleared; a stored state still wins (but see note 1 below). Without it,
+   Turn on starts from what is stored, or from the beginning, now also when what is stored can't be read
    (2.3 kept the import then).
 2. **A refused write (note 2).** When the browser refuses to store, the layer
    turns itself off at once and says why: `reason: "storage-write-refused"`.
@@ -59,7 +59,7 @@ the next version"):
    import, with `adoptHeld`), and the import is stored; if not, the layer
    stays off and says `reason: "forget-refused"`. The rest of note 7 is
    unchanged: a restore from the back-and-forward cache, or another tab's
-   save, still takes the data up again (below, note 1).
+   save, still takes the data up again (below, note 2).
 
 New:
 
@@ -87,7 +87,7 @@ New:
   only `localStorage`, under one key, and the channel above.
 - **Gemini's test** passes as delivered: 182 assertions, run from outside the
   repository, on Node 22.
-- **The consent checks:** the 15 from version 2.3 pass, and seven are new:
+- **The consent checks:** the 15 from version 2.3 pass, and nine are new:
   - `readOfferedSpore` keeps nothing: no global it could store in or send
     through is touched, the global names are unchanged, every result is
     frozen with only the expected keys, and the same code reads the same
@@ -96,34 +96,41 @@ New:
     a longer code is refused as `invalid-length`;
   - the channel carries only `{ type: "FORGET", storageKey }`, and only after
     a Forget reported as carried out;
+  - with `useBroadcastChannel: false` no channel is opened, and one is by
+    default;
+  - an off tab that hears a Forget on the channel drops a code it held;
   - a Forget heard on the channel writes nothing, and other messages are
     ignored, also while something else is stored;
   - a write the browser refuses leaves the layer off, with its reason;
   - after a Forget the browser refuses, events, imports (with `enable` or
     without) and Turn on in this tab write nothing while the browser still
-    refuses, and once it allows the removal, Turn on starts from the
-    beginning, also when this tab paused in between. (A cache restore isn't
-    covered; note 1.)
+    refuses, and the tab shows the beginning; once it allows the removal, an
+    import without `enable` is still held and writes nothing (also while what
+    is stored is on), and Turn on starts from the beginning, also when this
+    tab paused in between, with `adoptHeld` or without. (A cache restore isn't
+    covered; note 2.)
   - an import while off is held in this tab only, and Turn on adopts it only
-    with `adoptHeld: true`: with nothing stored, with what is stored damaged,
-    and after a refused Forget that Turn on then clears.
+    with `adoptHeld: true` (not another truthy value): with nothing stored,
+    with what is stored damaged, and after a refused Forget that Turn on then
+    clears; a stored state still wins over it.
 - **`tests/node-channel.mjs`** (new): version 2.4 opens a real
   `BroadcastChannel` by default, which keeps Node running after a test ends.
   The repository's own tests import this file first; it lets Node exit. It
   changes nothing in a browser and isn't part of the layer.
 - **`tests/readme_tabs.mjs`** and **`tests/pause_race.mjs`** pass; each only
   gained the import of `node-channel.mjs`: all 43 two-tab cases of the
-  README's example, and all 5 race cases.
-- **`tests/breaks.py`:** 63 deliberate breaks, each caught by the test meant
+  README's example, and the race cases, now 6 with Turn on with `adoptHeld`
+  in a tab that holds no import.
+- **`tests/breaks.py`:** 72 deliberate breaks, each caught by the test meant
   to catch it:
   - 35 unchanged from 2.3;
   - 7 rewritten for 2.4's code (an import saved while off, no size limit,
     events learned while off, Forget leaving the message log, and three on
     where Turn on starts from);
-  - 21 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
+  - 30 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
     (five, including one that hands over the step count, one that looks at
-    storage and one that throws), the channel (five), a refused write (two),
-    a refused Forget (four), and a held import (five);
+    storage and one that throws), the channel (seven), a refused write (two),
+    a refused Forget (seven), and a held import (nine);
   - 1 retired: "the README's page marks an import from whether the layer is
     on, not whether it was saved". In 2.4 the layer turns itself off
     whenever a write is refused, so after an import "not saved" and "not on"
@@ -138,10 +145,24 @@ New:
 
 ## Notes for the next version
 
-None blocks this version: each is how version 2.3, now on `main`, already
-behaves, or smaller. The first is the one to fix first.
+The first is new in 2.4. It needs `adoptHeld`, which no page passes yet, and
+the README tells pages not to pass it until it is fixed, so it doesn't block
+this version. The others are how version 2.3, now on `main`, already behaves,
+or smaller.
 
-1. **After a refused Forget, the data still comes back, in three ways.** After a Forget the browser refused, the tab is off and shows the
+1. **With `adoptHeld`, forgotten data can be written back.** When Turn on's
+   own write is refused, the layer goes off and takes up the stored state, but
+   `held` stays true, as if that state were the visitor's import. A later
+   Turn on with `adoptHeld: true` then adopts it and stores it. Reproduced in
+   Node on 2.4: tab A is on, clicks four times, pauses, imports a code (held),
+   and turns on while the browser refuses writes; writes are then allowed,
+   and tab B forgets; A presses Turn on with `adoptHeld: true` before its
+   storage event arrives, and storage holds `{enabled: true, steps: 4}`, the
+   data B forgot. Without `adoptHeld`, and on 2.3, storage holds a fresh start.
+   A can already read the empty storage here, so this is not the gap of note
+   7. The fix belongs in Gemini's code: that branch should clear `held` (or
+   keep the import itself).
+2. **After a refused Forget, the data still comes back, in three ways.** After a Forget the browser refused, the tab is off and shows the
    beginning, but the data is still stored.
    - **A restore from the back-and-forward cache, or another tab's save,**
      reads storage again and takes the data up, ignoring the refusal: if it
@@ -162,31 +183,30 @@ behaves, or smaller. The first is the one to fix first.
    try the removal first, and, if it fails again, stay at the beginning,
    off, with `reason: "forget-refused"`, writing nothing. Until then, a page
    should tell the visitor the data couldn't be removed, as the README says.
-2. **Smaller signals:**
-   - a `dispatch` the page ignores while it unloads returns no `held` or
-     `persisted`;
+3. **Smaller signals:**
+   - a `dispatch` the page ignores while it unloads, or while it has called
+     `setReloading(true)`, returns no `held` or `persisted`;
    - after a pause, `reason` is empty, though the refusal is still in force
      (`getStorageStatus().forgetRefused` says so);
-   - when Turn on drops a held import but its own write is refused, `held`
-     stays true though the import is gone;
-   - with storage blocked outright, the layer keeps its state in memory, and
-     a Forget there reports `cleared: true` and is announced on the channel.
-3. **Two vocabularies for depth.** The layer's Glion rule chooses concise,
+   - with storage blocked outright, the layer keeps its state in memory and
+     reports it as `persisted`, and a Forget there reports `cleared: true` and
+     is announced on the channel.
+4. **Two vocabularies for depth.** The layer's Glion rule chooses concise,
    balanced or deep from two values (deep from 0.58 of the slow one, concise
    from 0.68 of the fast one); `readOfferedSpore` names a depth of light,
    balanced or deep from the slow value alone (at 0.35 and 0.58). Open
    Worlds' reader of offered codes uses the layer's rule. So a world that
    uses `readOfferedSpore` and a page that uses the layer can describe the
    same visitor differently; one shared description would avoid that.
-4. **The README's example still tracks a held import itself,** as written for
+5. **The README's example still tracks a held import itself,** as written for
    2.3, and the tests check that mark. Version 2.4's own `held` could replace
    it, once a test checks that the two agree in every case.
-5. **The channel is shared by every page on the same address.** The project's
+6. **The channel is shared by every page on the same address.** The project's
    sites on GitHub Pages share one, so any page there that uses the layer
    hears a Forget from another. A tab acts only on its own storage key, and
    reading storage again is harmless, so nothing goes wrong; but a page with
    its own key should also pass its own `channelName`.
-6. **The remaining gap is unchanged:** input in the moment before a tab can
+7. **The remaining gap is unchanged:** input in the moment before a tab can
    see a change made in another. The channel doesn't close it: Gemini's test
    measures a message waiting behind a busy tab's task (about 25 ms behind a
    25 ms task, in Node), as a `storage` event does. Its effect on the gap in a

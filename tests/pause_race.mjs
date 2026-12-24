@@ -77,6 +77,13 @@ function report(name, s, turnedOn = false) {
   A.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
   report("A paused; B turns on and forgets; A turns on before its storage event", s, true);
 }
+{
+  // With adoptHeld: A holds no import, so there is nothing to adopt.
+  const { s, A, B } = pair();
+  B.dispatch({ type: "RESET_SOCIETY" });
+  A.dispatch({ type: "TOGGLE_SOCIETY", enabled: true, adoptHeld: true });
+  report("B forgets; A (still on in memory) turns on with adoptHeld before its storage event", s, true);
+}
 
 console.log(`${broken} case(s) write forgotten data back`);
 if (broken) process.exitCode = 1;
