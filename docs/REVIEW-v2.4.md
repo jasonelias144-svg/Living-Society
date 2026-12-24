@@ -90,20 +90,31 @@ New:
 - **Gemini's test** passes as delivered: 182 assertions, run from outside the
   repository, on Node 22.
 - **The consent checks:** the 15 from version 2.3 pass, and nine are new:
-  - `readOfferedSpore` keeps and sends nothing, during the call or after.
-    The module runs in a sandbox (`tests/spore-sandbox.mjs`, new): a `node:vm`
-    context whose global records every name looked up and every write, until
-    a later turn of the event loop, with the language's built-ins from a
-    second context. The reader looks up only those built-ins, `atob` and its
-    own functions, and writes nothing to the global; the global, the module's
-    functions and exports and the built-ins of both realms are as they were;
-    and the bindings V8 lists for it (the four constants) are plain values,
-    unchanged. Every result is frozen with only the expected keys, the same
-    code reads the same before and after other codes and as outside the
-    sandbox, and the module exports only its eleven names. (The fourth review
-    found the first version of this check, a list of trapped names put back
-    when the call returned, missed a request deferred by a microtask, names
-    not on the list, and a property on an export.)
+  - `readOfferedSpore` keeps and sends nothing that a sandbox can see,
+    during the call or after. The module runs in `tests/spore-sandbox.mjs`
+    (new): a `node:vm` context whose global records every name looked up
+    and every write, until a later turn of the event loop, with the
+    language's built-ins from a second context; in both, the function
+    constructors report their use, since a function made from text reaches
+    its context's global. The reader looks up only those built-ins, `atob`
+    and its own functions, and writes nothing to the global. Everything
+    reachable from both realms' built-ins, the module and the inputs (made
+    in the sandbox) is as it was, property by property, and so are the
+    legacy RegExp statics; the bindings V8 lists for the reader (its four
+    constants) are plain values, unchanged. Every result holds only its
+    expected keys, all plain data properties, frozen, on watched
+    prototypes; the same code reads the same before and after other codes
+    and as outside the sandbox; and the module exports only its eleven
+    names. Its limits, in the sandbox's header: code written to get round
+    it (V8's stack-trace API, say) is left to review, and it is not a page
+    (an unknown global reads as undefined rather than throwing, and the
+    module's top-level functions are global properties). The fourth review
+    found that the first version of this check, a list of trapped names put
+    back when the call returned, missed a request deferred by a microtask,
+    names not on the list, and a property on an export; the fifth found that
+    the second missed the other realm's global, reached through a function
+    constructor, a value hung one step below what it watched, the RegExp
+    statics, and a getter or a hidden key on a result.
   - `readOfferedSpore` and `decodeSpore` share the 1,024-character limit, and
     a longer code is refused as `invalid-length`;
   - the channel carries only `{ type: "FORGET", storageKey }`, and only after
@@ -135,22 +146,29 @@ New:
   two-tab cases of the README's example, and 6 race cases. `readme_tabs` only
   gained the import of `node-channel.mjs`; `pause_race` gained it and a sixth
   case, Turn on with `adoptHeld` in a tab that holds no import.
-- **`tests/breaks.py`:** 88 deliberate breaks, each caught by the test meant
+- **`tests/breaks.py`:** 98 deliberate breaks, each caught by the test meant
   to catch it:
   - 35 unchanged from 2.3;
   - 7 rewritten for 2.4's code (an import saved while off, no size limit,
     events learned while off, Forget leaving the message log, and three on
     where Turn on starts from);
-  - 46 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
-    (eighteen, including one that hands over the step count, one that looks at
-    storage, one that throws, one that makes a request through `Image`, one
-    that keeps codes in an export, one that checks the limit after base64
-    decoding, and the fourth review's ten: a request deferred by a microtask
-    or an `await`, `Audio`, the window's name, the history, a timer, a
-    property on its own export, one on `Object.prototype`, and a code kept in
-    a variable or a constant array of the module), the channel (nine, one a
-    Forget posted on a moment later), a refused write (three), a refused
-    Forget (seven), and a held import (nine);
+  - 56 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
+    (twenty-eight, including one that hands over the step count, one that
+    looks at storage, one that throws, one that makes a request through
+    `Image`, one that keeps codes in an export, one that checks the limit
+    after base64 decoding; the fourth review's ten: a request deferred by a
+    microtask or an `await`, `Audio`, the window's name, the history, a
+    timer, a property on its own export, one on `Object.prototype`, and a
+    code kept in a variable or a constant array of the module; and the fifth
+    review's ten: the global reached through Object's or a helper's function
+    constructor, a code hung on `decodeSpore.prototype`, `Math.max` or this
+    context's `Object`, left in the RegExp statics by a regular expression,
+    stored through a getter on the result, hidden in the dominant voices or
+    handed out by a hidden `toJSON`, and a helper's prototype gathering what
+    it is given), the channel (nine, one a Forget posted on a moment later),
+    a refused write (three), a refused Forget (seven), and a held import
+    (nine). Each of the twenty reader breaks from the two reviews fails on
+    the assertion meant for it;
   - 1 retired: "the README's page marks an import from whether the layer is
     on, not whether it was saved". In 2.4 the layer turns itself off
     whenever a write is refused, so after an import "not saved" and "not on"

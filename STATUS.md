@@ -60,9 +60,9 @@ app reads.
 
 - 2026-12-24 UTC · Claude (AI): brought in Gemini's version 2.4, unchanged,
   with the review record; nine consent checks (24 in all), a sixth race case,
-  breaks for 2.4's code (88 in all: 7 rewritten, 46 new, 1 retired), a helper that lets Node
+  breaks for 2.4's code (98 in all: 7 rewritten, 56 new, 1 retired), a helper that lets Node
   exit with 2.4's channel open, a sandbox that sees what the Spore reader
-  touches (tests/spore-sandbox.mjs, from the fourth review), and the
+  touches (tests/spore-sandbox.mjs, from the fourth and fifth reviews), and the
   README's notes for what 2.4 adds.
 - 2026-12-24 UTC · Claude (AI): AGENTS.md no longer says no other app
   reads the Spore: Open Worlds' World Map reads one the visitor offers,

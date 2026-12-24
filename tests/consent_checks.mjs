@@ -11,8 +11,9 @@
  * that attaching it writes nothing either.
  *
  * From version 2.4 they also check what that version newly promises: a
- * Spore offered to another page is read without keeping or sending anything,
- * during the call or after (the module runs in tests/spore-sandbox.mjs);
+ * Spore offered to another page is read without keeping or sending anything
+ * that a sandbox can see, during the call or after (tests/spore-sandbox.mjs,
+ * which says what it sees and what it doesn't);
  * the channel between tabs carries only the word that a Forget happened; a
  * write the browser refuses leaves the layer off; and after a Forget the
  * browser refuses, events, imports and Turn on in this tab don't bring the
@@ -28,7 +29,7 @@ import * as sporeStore from "../src/spore-store.js";
 import { createMycoLinkBus } from "../src/mycolink-bus.js";
 import { createSocietyEngine } from "../src/organisms.js";
 import { attachLivingSocietyToMidpoint } from "../src/midpoint-adapter.js";
-import { BUILTINS, loadSporeModule, snapshot, sameSnapshot, keptBindings } from "./spore-sandbox.mjs";
+import { BUILTINS, loadSporeModule, reachable, snapshot, sameSnapshot, regExpStatics, keptBindings } from "./spore-sandbox.mjs";
 
 let passed = 0;
 let failed = 0;
@@ -273,23 +274,26 @@ function spyChannel() {
 await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws", async () => {
   // The module runs in a sandbox that records every global name it looks up
   // and every write to its global, during the calls and after them, until a
-  // later turn of the event loop (tests/spore-sandbox.mjs).
+  // later turn of the event loop (tests/spore-sandbox.mjs says what it sees
+  // and what it doesn't).
   const box = loadSporeModule(Object.keys(sporeStore));
   const allowed = new Set([...BUILTINS, "atob", "btoa", ...box.own]);
   for (const name of box.own) assert.equal(typeof box.target[name], "function", `the module's top level puts only functions on the global (${name})`);
-  const fns = box.own.map((n) => box.target[n]);
-  const exports = Object.values(box.exported).filter((v) => typeof v === "function" || (typeof v === "object" && v !== null));
-  const watched = [box.target, box.exported, ...fns, ...exports, ...box.intrinsics];
-  const before = snapshot(watched);
-  const keptBefore = await keptBindings(box.exported.readOfferedSpore);
   const good = box.exported.encodeSpore(box.exported.createBaselineState());
-  const inputs = [good, " " + good + " ", "", "   ", "x".repeat(1025), "not a spore", "{\"v\":2}", null, undefined, 5, {}, [],
-    { toString() { throw new Error("hostile"); } }, JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] })];
+  // The inputs are made in the sandbox, so nothing in them leads elsewhere.
+  const inputs = box.makeInputs(`[${JSON.stringify(good)}, ${JSON.stringify(" " + good + " ")}, "", "   ", "x".repeat(1025), "not a spore",
+    '{"v":2}', null, undefined, 5, {}, [], { toString() { throw new Error("hostile"); } },
+    JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] })]`);
+  const watched = reachable([...box.roots, inputs], [box.global]);
+  const before = snapshot(watched);
+  const staticsBefore = regExpStatics(box.regExps);
+  const keptBefore = await keptBindings(box.exported.readOfferedSpore);
+  const read = box.exported.readOfferedSpore; // called on its own, as a page would
   box.log.recording = true;
   let results;
   try {
-    results = inputs.map((x) => box.exported.readOfferedSpore(x));
-    results.push(box.exported.readOfferedSpore(good));
+    results = inputs.map((x) => read(x));
+    results.push(read(good));
     // Anything deferred runs now: microtasks, then this timer.
     await new Promise((resolve) => setTimeout(resolve, 25));
     await new Promise((resolve) => setImmediate(resolve));
@@ -297,24 +301,35 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
     box.log.recording = false;
   }
   assert.ok(box.log.lookups.includes("JSON"), "the sandbox sees the reader's lookups");
+  assert.ok(watched.size > 500, "the sandbox lists the built-ins of both realms");
   assert.deepEqual([...new Set(box.log.lookups)].filter((k) => !allowed.has(k)), [],
     "the reader looks up only the language's built-ins, atob and btoa, and the module's own functions");
   assert.deepEqual(box.log.writes, [], "and writes nothing to the global");
   assert.ok(sameSnapshot(before, snapshot(watched)),
-    "the global, the module's functions and exports, and the built-ins of both realms are as they were");
+    "everything reachable from both realms' built-ins, the module and the inputs is as it was");
+  assert.deepEqual(regExpStatics(box.regExps), staticsBefore, "and so are the RegExp statics");
   const keptAfter = await keptBindings(box.exported.readOfferedSpore);
   assert.ok(keptBefore.length > 0, "V8 lists the module's constants");
   for (const b of keptAfter) assert.ok(!["object", "function"].includes(b.type) || b.value === null, `the module keeps only plain values (${b.name})`);
   assert.deepEqual(keptAfter, keptBefore, "and they are as they were");
+  // Every result holds only its expected keys, each a plain data property,
+  // with nothing hidden (no symbol, no key that doesn't enumerate, no getter),
+  // and is built on the sandbox's own prototypes.
+  const plain = (o, keys, what) => {
+    assert.ok(Object.isFrozen(o), what + " is frozen");
+    assert.deepEqual(Reflect.ownKeys(o).map(String).sort(), keys.slice().sort(), what + " holds only its expected keys");
+    for (const k of Reflect.ownKeys(o)) assert.ok("value" in Reflect.getOwnPropertyDescriptor(o, k), `${what}.${String(k)} is a plain value`);
+    assert.ok(watched.has(Reflect.getPrototypeOf(o)), what + " is built on a watched prototype");
+  };
   for (const r of results) {
-    assert.ok(Object.isFrozen(r));
     if (r.ok) {
-      assert.deepEqual(Object.keys(r).sort(), ["ok", "signals", "visibility"]);
+      plain(r, ["ok", "signals", "visibility"], "a result");
       assert.equal(r.visibility, "visitor-only");
-      assert.ok(Object.isFrozen(r.signals) && Object.isFrozen(r.signals.dominantVoices));
-      assert.deepEqual(Object.keys(r.signals).sort(), ["axis", "curiosity", "depth", "dominantVoices", "poleBalance", "tempo"]);
+      plain(r.signals, ["axis", "curiosity", "depth", "dominantVoices", "poleBalance", "tempo"], "its signals");
+      plain(r.signals.dominantVoices, ["0", "1", "length"], "its dominant voices");
+      for (const k of ["axis", "curiosity", "depth", "poleBalance", "tempo"]) assert.ok(["number", "string"].includes(typeof r.signals[k]), k);
     } else {
-      assert.deepEqual(Object.keys(r).sort(), ["ok", "reason"]);
+      plain(r, ["ok", "reason"], "a refusal");
     }
   }
   // The same code reads the same before and after other codes, and the same

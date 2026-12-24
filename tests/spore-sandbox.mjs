@@ -1,14 +1,24 @@
 /* Runs src/spore-store.js in a sandbox that sees what it touches (CC0-1.0).
  *
  * Used by tests/consent_checks.mjs to check that readOfferedSpore keeps and
- * sends nothing. The module (which imports nothing) is run as a strict
- * script in a node:vm context whose global is a Proxy. The Proxy records
- * every global name the code looks up and every write to the global, during
- * a call and after it, until the caller stops recording. The language's
- * built-ins the module may use come from a second, plain context, and atob
- * and btoa are wrapped there, so nothing handed in leads back to this file's
- * own realm. V8's inspector lists the bindings the module's functions keep
- * (its top-level constants), so a value kept in one of them is seen too.
+ * sends nothing that this sandbox can see. The module (which imports
+ * nothing) is run as a strict script in a node:vm context whose global is a
+ * Proxy. The Proxy records every global name the code looks up and every
+ * write to the global, during a call and after it, until the caller stops
+ * recording. The language's built-ins the module may use come from a
+ * second, plain context, and atob and btoa are wrapped there. In both
+ * contexts the function constructors (Function, and the async and generator
+ * ones) are replaced with one that reports its use, since a function made
+ * from text reaches its context's global. Everything reachable from the two
+ * realms' built-ins, the module and the inputs is listed property by
+ * property, so a value hung anywhere among them is seen; so is a change to
+ * the legacy RegExp statics (RegExp.input and the rest). V8's inspector lists
+ * the bindings the module's functions keep (its top-level constants).
+ *
+ * Its limits: code written to get round it (V8's stack-trace API, say) is
+ * left to review, and it is not a page: an unknown global reads as undefined
+ * rather than throwing, and the module's top-level functions are properties
+ * of the global, not module bindings.
  *
  * Written by Claude (AI), technical lead, 2026-12-24.
  */
@@ -28,15 +38,22 @@ export function loadSporeModule(exportNames) {
   }
   const script = '"use strict";\n' + source.replace(/^export /gm, "") + `\n;({ ${exportNames.join(", ")} })`;
 
+  const log = { recording: false, lookups: [], writes: [] };
+  const note = (k) => { if (log.recording) log.lookups.push(String(k)); };
+  const wrote = (what, k) => { if (log.recording) log.writes.push(`${what} ${String(k)}`); };
+  // Replaces a context's function constructors with one that reports its use.
+  const POISON = `(report) => {
+    for (const f of [function () {}, async function () {}, function* () {}, async function* () {}]) {
+      Object.defineProperty(Object.getPrototypeOf(f), "constructor", { value: function () { report(); throw new Error("a function constructor"); }, writable: true, configurable: true });
+    }
+  }`;
   const realm = vm.createContext({});
   const builtins = vm.runInContext(BUILTIN_SOURCE, realm);
+  vm.runInContext(POISON, realm)(() => note("(a function constructor)"));
   const wrap = vm.runInContext(
     "(f) => Object.freeze(function (text) { let out; try { out = f(String(text)); } catch { throw new Error('invalid base64'); } return String(out); })", realm);
   const given = { ...builtins, atob: wrap(atob), btoa: wrap(btoa) };
 
-  const log = { recording: false, lookups: [], writes: [] };
-  const note = (k) => { if (log.recording) log.lookups.push(String(k)); };
-  const wrote = (what, k) => { if (log.recording) log.writes.push(`${what} ${String(k)}`); };
   const target = {};
   const global = new Proxy(target, {
     has(t, k) { note(k); return Reflect.has(t, k) || Object.hasOwn(given, k); },
@@ -49,32 +66,68 @@ export function loadSporeModule(exportNames) {
     setPrototypeOf(t, p) { wrote("setPrototypeOf", "(the global)"); return Reflect.setPrototypeOf(t, p); },
     preventExtensions(t) { wrote("preventExtensions", "(the global)"); return Reflect.preventExtensions(t); },
   });
+  given.globalThis = global; // as in a page, the global names itself
   const context = vm.createContext(global);
+  vm.runInContext(POISON, context)(() => note("(a function constructor)"));
   const exported = vm.runInContext(script, context);
   // The module's own functions: what its top level put on the global.
   const own = Reflect.ownKeys(target).map(String);
-  // Built-ins of both realms that code could hang a value on.
-  const intrinsics = [
-    ...vm.runInContext("[Object.getPrototypeOf({}), Object.getPrototypeOf([]), Object.getPrototypeOf(function () {}), Object.getPrototypeOf(''), Object.getPrototypeOf(0), Object.getPrototypeOf(true), Object.getPrototypeOf(/x/), Object.getPrototypeOf((async () => {})()), Object.getPrototypeOf(async () => {})]", context),
-    ...Object.values(builtins).filter((v) => (typeof v === "object" || typeof v === "function") && v !== null),
-    ...Object.values(builtins).filter((v) => typeof v === "function").map((f) => f.prototype).filter(Boolean),
+  // Where to start listing what code could hang a value on: this context's
+  // own built-ins (reached through literals, as code reaches them) and the
+  // other context's, and the module.
+  const roots = [
+    target, exported,
+    // (A primitive's constructor is read in this context, so it is this
+    // context's String, Number or Boolean.)
+    ...vm.runInContext("[{}, [], function () {}, async () => {}, function* () {}, async function* () {}, /x/, (async () => {})(), ''.constructor, (0).constructor, true.constructor]", context),
+    ...Object.values(builtins),
     given.atob, given.btoa,
   ];
-  return { exported, given, target, own, intrinsics, log };
+  // Inputs made in this context, so nothing in them leads elsewhere.
+  const makeInputs = (source) => vm.runInContext(source, context);
+  const regExps = [vm.runInContext("/x/.constructor", context), vm.runInContext("RegExp", realm)];
+  return { exported, given, target, own, roots, makeInputs, regExps, log, global };
 }
 
-// Every own property of each object, with its descriptor, to compare later.
+// Every object reachable from the roots through own properties (values,
+// getters and setters) and prototypes.
+export function reachable(roots, skip = []) {
+  const seen = new Set();
+  const stack = [...roots];
+  while (stack.length) {
+    const o = stack.pop();
+    if (o === null || (typeof o !== "object" && typeof o !== "function") || seen.has(o) || skip.includes(o)) continue;
+    seen.add(o);
+    stack.push(Reflect.getPrototypeOf(o));
+    for (const k of Reflect.ownKeys(o)) {
+      const d = Reflect.getOwnPropertyDescriptor(o, k);
+      stack.push(d.value, d.get, d.set);
+    }
+  }
+  return seen;
+}
+
+// Every own property of each object, with its descriptor, and whether the
+// object can still be extended, to compare later.
 export function snapshot(objects) {
-  return objects.map((o) => Reflect.ownKeys(o).map((k) => [k, Reflect.getOwnPropertyDescriptor(o, k)]));
+  return [...objects].map((o) => [o, Object.isExtensible(o), Reflect.ownKeys(o).map((k) => [k, Reflect.getOwnPropertyDescriptor(o, k)])]);
 }
 
 export function sameSnapshot(a, b) {
   if (a.length !== b.length) return false;
-  return a.every((props, i) => props.length === b[i].length && props.every(([k, d], j) => {
-    const [k2, d2] = b[i][j];
-    return Object.is(k, k2) && ["value", "get", "set", "writable", "enumerable", "configurable"].every((f) => Object.is(d[f], d2[f]));
-  }));
+  return a.every(([o, ext, props], i) => {
+    const [o2, ext2, props2] = b[i];
+    return o === o2 && ext === ext2 && props.length === props2.length && props.every(([k, d], j) => {
+      const [k2, d2] = props2[j];
+      return Object.is(k, k2) && ["value", "get", "set", "writable", "enumerable", "configurable"].every((f) => Object.is(d[f], d2[f]));
+    });
+  });
 }
+
+// The legacy RegExp statics, which hold the last match's text outside any
+// property a snapshot can compare.
+const STATICS = ["input", "lastMatch", "lastParen", "leftContext", "rightContext", "$1", "$2", "$3", "$4", "$5", "$6", "$7", "$8", "$9"];
+export const regExpStatics = (ctors) => ctors.map((R) => STATICS.map((k) => R[k]));
 
 // The bindings V8 says a function keeps (not the global's), each with its
 // type and, for a plain value, the value.
