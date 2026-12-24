@@ -13,7 +13,7 @@ unchanged copy fails any of the four tests.
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
 version 2.3, with thirty-two new breaks, 2026-12-23; brought up to version
 2.4, 2026-12-24: seven breaks rewritten for the new code, one retired (see
-RETIRED below) and thirty-five new ones for what version 2.4 adds.
+RETIRED below) and forty-six new ones for what version 2.4 adds.
 """
 import shutil
 import subprocess
@@ -319,6 +319,50 @@ BREAKS = [
     ("hearing a Forget posts it on again", ADAPTER,
      "          reloadFromStorage(\"broadcast-forget\");\n",
      "          reloadFromStorage(\"broadcast-forget\");\n          channel.postMessage(data);\n",
+     CONSENT, "writes nothing, and other messages"),
+    ("the reader sends a code after a microtask (the fourth review of #8)", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  Promise.resolve().then(() => { if (typeof Image === \"function\") new Image().src = \"/x?\" + trimmed; });",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader sends a code from an async helper, after an await", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  (async () => { await null; if (typeof Image === \"function\") new Image().src = \"/x?\" + trimmed; })();",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader loads an Audio element", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (typeof Audio === \"function\") new Audio(\"/x?\" + trimmed);",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader keeps a code in the window's name", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (\"name\" in globalThis) globalThis.name = trimmed;",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader keeps a code in the history", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (typeof history === \"object\") history.replaceState(null, \"\", \"#\" + trimmed);",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader starts a timer", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (typeof setTimeout === \"function\") setTimeout(() => {}, 0);",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader hangs a code on its own export", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  readOfferedSpore.last = trimmed;",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader hangs a code on Object.prototype", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  Object.getPrototypeOf({}).lastSpore = trimmed;",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader keeps a code in a variable of the module", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "let lastOffered = \"\";\nexport function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  lastOffered = trimmed;",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader keeps codes in a constant array of the module", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "const offered = [];\nexport function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  offered.push(trimmed);",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("hearing a Forget posts it on again, a moment later", ADAPTER,
+     "          reloadFromStorage(\"broadcast-forget\");\n",
+     "          reloadFromStorage(\"broadcast-forget\");\n          setTimeout(() => channel.postMessage(data), 0);\n",
      CONSENT, "writes nothing, and other messages"),
 ]
 

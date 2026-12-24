@@ -90,12 +90,20 @@ New:
 - **Gemini's test** passes as delivered: 182 assertions, run from outside the
   repository, on Node 22.
 - **The consent checks:** the 15 from version 2.3 pass, and nine are new:
-  - `readOfferedSpore` keeps nothing: none of 28 named globals it could store
-    in or send through is touched, including ones only a browser has (`Image`,
-    `self`, `caches` and others, trapped in Node too), the global names are
-    unchanged, every result is frozen with only the expected keys, the same
-    code reads the same before and after other codes, and the module exports
-    only its eleven names;
+  - `readOfferedSpore` keeps and sends nothing, during the call or after.
+    The module runs in a sandbox (`tests/spore-sandbox.mjs`, new): a `node:vm`
+    context whose global records every name looked up and every write, until
+    a later turn of the event loop, with the language's built-ins from a
+    second context. The reader looks up only those built-ins, `atob` and its
+    own functions, and writes nothing to the global; the global, the module's
+    functions and exports and the built-ins of both realms are as they were;
+    and the bindings V8 lists for it (the four constants) are plain values,
+    unchanged. Every result is frozen with only the expected keys, the same
+    code reads the same before and after other codes and as outside the
+    sandbox, and the module exports only its eleven names. (The fourth review
+    found the first version of this check, a list of trapped names put back
+    when the call returned, missed a request deferred by a microtask, names
+    not on the list, and a property on an export.)
   - `readOfferedSpore` and `decodeSpore` share the 1,024-character limit, and
     a longer code is refused as `invalid-length`;
   - the channel carries only `{ type: "FORGET", storageKey }`, and only after
@@ -103,9 +111,11 @@ New:
   - with `useBroadcastChannel: false` no channel is opened, and one is by
     default;
   - an off tab that hears a Forget on the channel drops a code it held;
-  - a Forget heard on the channel writes nothing, and other messages are
-    ignored, also while something else is stored;
-  - a write the browser refuses leaves the layer off, with its reason;
+  - a Forget heard on the channel writes nothing and posts nothing, then or
+    a moment later, and other messages are ignored, also while something else
+    is stored;
+  - a write the browser refuses leaves the layer off, with its reason, and an
+    import whose write is refused is held in this tab, not stored;
   - after a Forget the browser refuses, events, imports (with `enable` or
     without) and Turn on in this tab write nothing while the browser still
     refuses, and the tab shows the beginning; once it allows the removal, an
@@ -125,18 +135,22 @@ New:
   two-tab cases of the README's example, and 6 race cases. `readme_tabs` only
   gained the import of `node-channel.mjs`; `pause_race` gained it and a sixth
   case, Turn on with `adoptHeld` in a tab that holds no import.
-- **`tests/breaks.py`:** 77 deliberate breaks, each caught by the test meant
+- **`tests/breaks.py`:** 88 deliberate breaks, each caught by the test meant
   to catch it:
   - 35 unchanged from 2.3;
   - 7 rewritten for 2.4's code (an import saved while off, no size limit,
     events learned while off, Forget leaving the message log, and three on
     where Turn on starts from);
-  - 35 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
-    (eight, including one that hands over the step count, one that looks at
+  - 46 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
+    (eighteen, including one that hands over the step count, one that looks at
     storage, one that throws, one that makes a request through `Image`, one
-    that keeps codes in an export, and one that checks the limit after base64
-    decoding), the channel (eight), a refused write (three), a refused Forget
-    (seven), and a held import (nine);
+    that keeps codes in an export, one that checks the limit after base64
+    decoding, and the fourth review's ten: a request deferred by a microtask
+    or an `await`, `Audio`, the window's name, the history, a timer, a
+    property on its own export, one on `Object.prototype`, and a code kept in
+    a variable or a constant array of the module), the channel (nine, one a
+    Forget posted on a moment later), a refused write (three), a refused
+    Forget (seven), and a held import (nine);
   - 1 retired: "the README's page marks an import from whether the layer is
     on, not whether it was saved". In 2.4 the layer turns itself off
     whenever a write is refused, so after an import "not saved" and "not on"

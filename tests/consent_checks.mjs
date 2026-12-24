@@ -11,7 +11,8 @@
  * that attaching it writes nothing either.
  *
  * From version 2.4 they also check what that version newly promises: a
- * Spore offered to another page is read without keeping or sending anything;
+ * Spore offered to another page is read without keeping or sending anything,
+ * during the call or after (the module runs in tests/spore-sandbox.mjs);
  * the channel between tabs carries only the word that a Forget happened; a
  * write the browser refuses leaves the layer off; and after a Forget the
  * browser refuses, events, imports and Turn on in this tab don't bring the
@@ -27,9 +28,20 @@ import * as sporeStore from "../src/spore-store.js";
 import { createMycoLinkBus } from "../src/mycolink-bus.js";
 import { createSocietyEngine } from "../src/organisms.js";
 import { attachLivingSocietyToMidpoint } from "../src/midpoint-adapter.js";
+import { BUILTINS, loadSporeModule, snapshot, sameSnapshot, keptBindings } from "./spore-sandbox.mjs";
 
 let passed = 0;
 let failed = 0;
+async function checkLater(name, fn) {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`ok - ${name}`);
+  } catch (err) {
+    failed += 1;
+    console.log(`not ok - ${name}: ${err.message}`);
+  }
+}
 function check(name, fn) {
   try {
     fn();
@@ -258,37 +270,42 @@ function spyChannel() {
   return { Spy, posted, deliver: (data) => listeners.forEach((fn) => fn({ data })) };
 }
 
-check("readOfferedSpore keeps nothing, sends nothing and never throws", () => {
-  // Node lacks some of a browser's names (Image, self, caches...); they are
-  // trapped all the same, so code that looks for them first is caught.
-  const traps = ["localStorage", "sessionStorage", "indexedDB", "fetch", "XMLHttpRequest", "WebSocket",
-    "BroadcastChannel", "navigator", "document", "window", "setTimeout", "queueMicrotask", "postMessage",
-    "self", "top", "parent", "opener", "frames", "location", "open", "Image", "EventSource", "Worker",
-    "SharedWorker", "caches", "cookieStore", "importScripts", "RTCPeerConnection"];
-  const saved = {};
-  const touched = [];
-  // (Node's fetch adds its own dispatcher symbol when it first loads; that
-  // one is Node's, so it is left out.)
-  const names = () => JSON.stringify(Reflect.ownKeys(globalThis).map(String).filter((k) => !k.startsWith("Symbol(undici.")).sort());
-  const before = names();
-  for (const name of traps) {
-    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
-    Object.defineProperty(globalThis, name, { configurable: true, get() { touched.push(name); return undefined; } });
-  }
+await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws", async () => {
+  // The module runs in a sandbox that records every global name it looks up
+  // and every write to its global, during the calls and after them, until a
+  // later turn of the event loop (tests/spore-sandbox.mjs).
+  const box = loadSporeModule(Object.keys(sporeStore));
+  const allowed = new Set([...BUILTINS, "atob", "btoa", ...box.own]);
+  for (const name of box.own) assert.equal(typeof box.target[name], "function", `the module's top level puts only functions on the global (${name})`);
+  const fns = box.own.map((n) => box.target[n]);
+  const exports = Object.values(box.exported).filter((v) => typeof v === "function" || (typeof v === "object" && v !== null));
+  const watched = [box.target, box.exported, ...fns, ...exports, ...box.intrinsics];
+  const before = snapshot(watched);
+  const keptBefore = await keptBindings(box.exported.readOfferedSpore);
+  const good = box.exported.encodeSpore(box.exported.createBaselineState());
+  const inputs = [good, " " + good + " ", "", "   ", "x".repeat(1025), "not a spore", "{\"v\":2}", null, undefined, 5, {}, [],
+    { toString() { throw new Error("hostile"); } }, JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] })];
+  box.log.recording = true;
   let results;
   try {
-    const good = encodeSpore(createBaselineState());
-    const inputs = [good, " " + good + " ", "", "   ", "x".repeat(1025), "not a spore", "{\"v\":2}", null, undefined, 5, {}, [],
-      { toString() { throw new Error("hostile"); } }, JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] })];
-    results = inputs.map((x) => readOfferedSpore(x));
-    results.push(readOfferedSpore(good));
+    results = inputs.map((x) => box.exported.readOfferedSpore(x));
+    results.push(box.exported.readOfferedSpore(good));
+    // Anything deferred runs now: microtasks, then this timer.
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    await new Promise((resolve) => setImmediate(resolve));
   } finally {
-    for (const name of traps) {
-      if (saved[name]) Object.defineProperty(globalThis, name, saved[name]); else delete globalThis[name];
-    }
+    box.log.recording = false;
   }
-  assert.deepEqual(touched, []);
-  assert.equal(names(), before);
+  assert.ok(box.log.lookups.includes("JSON"), "the sandbox sees the reader's lookups");
+  assert.deepEqual([...new Set(box.log.lookups)].filter((k) => !allowed.has(k)), [],
+    "the reader looks up only the language's built-ins, atob and btoa, and the module's own functions");
+  assert.deepEqual(box.log.writes, [], "and writes nothing to the global");
+  assert.ok(sameSnapshot(before, snapshot(watched)),
+    "the global, the module's functions and exports, and the built-ins of both realms are as they were");
+  const keptAfter = await keptBindings(box.exported.readOfferedSpore);
+  assert.ok(keptBefore.length > 0, "V8 lists the module's constants");
+  for (const b of keptAfter) assert.ok(!["object", "function"].includes(b.type) || b.value === null, `the module keeps only plain values (${b.name})`);
+  assert.deepEqual(keptAfter, keptBefore, "and they are as they were");
   for (const r of results) {
     assert.ok(Object.isFrozen(r));
     if (r.ok) {
@@ -300,9 +317,11 @@ check("readOfferedSpore keeps nothing, sends nothing and never throws", () => {
       assert.deepEqual(Object.keys(r).sort(), ["ok", "reason"]);
     }
   }
-  // The same code reads the same before and after other codes: no memory.
+  // The same code reads the same before and after other codes, and the same
+  // as the module itself reads it outside the sandbox.
   assert.deepEqual(results[0], results[results.length - 1]);
-  // And the module hands out only what it did, so nothing it keeps can be read back.
+  assert.deepEqual(JSON.parse(JSON.stringify(results[0])), JSON.parse(JSON.stringify(readOfferedSpore(encodeSpore(createBaselineState())))));
+  // And the module hands out only what it did.
   assert.deepEqual(Object.keys(sporeStore).sort(), ["DEFAULT_STORAGE_KEY", "SPORE_MAX_LENGTH", "SPORE_SCHEMA_VERSION", "VOICE_COUNT",
     "clamp", "createBaselineState", "createSporeStore", "decodeSpore", "encodeSpore", "readOfferedSpore", "sanitizeState"]);
 });
@@ -366,7 +385,7 @@ check("an off tab that hears a Forget drops a code it held", () => {
   assert.equal(s.log.set, 0);
 });
 
-check("a Forget heard from another tab writes nothing, and other messages are ignored", () => {
+await checkLater("a Forget heard from another tab writes nothing, and other messages are ignored", async () => {
   const s = countingStorage();
   const { doc, win } = fakePage(s);
   const ch = spyChannel();
@@ -377,6 +396,9 @@ check("a Forget heard from another tab writes nothing, and other messages are ig
   ch.deliver({ type: "FORGET", storageKey: DEFAULT_STORAGE_KEY });
   assert.equal(s.log.set, writes, "hearing a Forget writes nothing");
   assert.deepEqual(ch.posted, [], "and posts nothing on");
+  await new Promise((resolve) => setTimeout(resolve, 25)); // nor later
+  assert.equal(s.log.set, writes, "hearing a Forget writes nothing, later either");
+  assert.deepEqual(ch.posted, [], "and posts nothing on, later either");
   assert.equal(api.engine.getState().enabled, false);
   assert.equal(s.has(DEFAULT_STORAGE_KEY), false);
   // Other messages are ignored: with something else now stored (another tab
@@ -406,6 +428,8 @@ check("a write the browser refuses leaves the layer off, and says why", () => {
   const ri = e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()), enable: true });
   assert.equal(e.getState().enabled, false);
   assert.equal(ri.reason, "storage-write-refused");
+  assert.equal(ri.held, true, "the code is held in this tab");
+  assert.equal(ri.persisted, false, "and not stored");
 });
 
 check("after a Forget the browser refuses, events, imports and Turn on in this tab don't bring the data back into use", () => {
