@@ -148,7 +148,7 @@ busy tab's task, as a `storage` event does.
   it handles (not one ignored while the page unloads or reloads), says `held` (a code imported while off, kept only in this tab) and
   `persisted` (what the layer holds is stored). `society.engine.getStorageStatus()`
   gives both, with `forgetRefused` and the last `reason`. The example above
-  still tracks a held import itself; see the review record, note 4.
+  still tracks a held import itself; see the review record, note 5.
 - **Keeping a held import.** Turn on with `adoptHeld: true`, only from the
   visitor's own choice, keeps a code imported while off when nothing readable
   is stored, or once a refused Forget is cleared. A stored state still wins.

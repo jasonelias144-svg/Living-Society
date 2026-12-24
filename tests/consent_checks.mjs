@@ -13,8 +13,9 @@
  * From version 2.4 they also check what that version newly promises: a
  * Spore offered to another page is read without keeping or sending anything;
  * the channel between tabs carries only the word that a Forget happened; a
- * write the browser refuses leaves the layer off; and a Forget the browser
- * refuses never lets the forgotten data come back.
+ * write the browser refuses leaves the layer off; and after a Forget the
+ * browser refuses, events, imports and Turn on in this tab don't bring the
+ * data back (docs/REVIEW-v2.4.md, note 2, says how it still comes back).
  *
  * Written by Claude (AI), technical lead, 2026-12-22; version 2.4's checks
  * added 2026-12-24. Gemini's files are not changed.
@@ -22,6 +23,7 @@
 import "./node-channel.mjs"; // see that file: lets the test end under Node
 import assert from "node:assert/strict";
 import { createSporeStore, encodeSpore, decodeSpore, createBaselineState, sanitizeState, DEFAULT_STORAGE_KEY, readOfferedSpore } from "../src/spore-store.js";
+import * as sporeStore from "../src/spore-store.js";
 import { createMycoLinkBus } from "../src/mycolink-bus.js";
 import { createSocietyEngine } from "../src/organisms.js";
 import { attachLivingSocietyToMidpoint } from "../src/midpoint-adapter.js";
@@ -104,6 +106,11 @@ check("an oversized or malformed code is refused, and nothing is written", () =>
   const padded = valid.slice(0, -1) + " ".repeat(1100) + "}";
   assert.doesNotThrow(() => JSON.parse(padded));
   assert.throws(() => e.dispatch({ type: "IMPORT_SPORE", raw: padded }), /length/);
+  // The limit is on the code as given, base64 included, not on what it decodes to.
+  const shorter = valid.slice(0, -1) + " ".repeat(800) + "}";
+  const b64 = Buffer.from(shorter, "utf8").toString("base64");
+  assert.ok(shorter.length <= 1024 && b64.length > 1024);
+  assert.throws(() => e.dispatch({ type: "IMPORT_SPORE", raw: b64 }), /length/);
   assert.throws(() => e.dispatch({ type: "IMPORT_SPORE", raw: "{\"v\":1,\"g\":[1,2]}" }));
   assert.equal(s.log.set, writes);
 });
@@ -252,8 +259,12 @@ function spyChannel() {
 }
 
 check("readOfferedSpore keeps nothing, sends nothing and never throws", () => {
+  // Node lacks some of a browser's names (Image, self, caches...); they are
+  // trapped all the same, so code that looks for them first is caught.
   const traps = ["localStorage", "sessionStorage", "indexedDB", "fetch", "XMLHttpRequest", "WebSocket",
-    "BroadcastChannel", "navigator", "document", "window", "setTimeout", "queueMicrotask", "postMessage"];
+    "BroadcastChannel", "navigator", "document", "window", "setTimeout", "queueMicrotask", "postMessage",
+    "self", "top", "parent", "opener", "frames", "location", "open", "Image", "EventSource", "Worker",
+    "SharedWorker", "caches", "cookieStore", "importScripts", "RTCPeerConnection"];
   const saved = {};
   const touched = [];
   // (Node's fetch adds its own dispatcher symbol when it first loads; that
@@ -291,6 +302,9 @@ check("readOfferedSpore keeps nothing, sends nothing and never throws", () => {
   }
   // The same code reads the same before and after other codes: no memory.
   assert.deepEqual(results[0], results[results.length - 1]);
+  // And the module hands out only what it did, so nothing it keeps can be read back.
+  assert.deepEqual(Object.keys(sporeStore).sort(), ["DEFAULT_STORAGE_KEY", "SPORE_MAX_LENGTH", "SPORE_SCHEMA_VERSION", "VOICE_COUNT",
+    "clamp", "createBaselineState", "createSporeStore", "decodeSpore", "encodeSpore", "readOfferedSpore", "sanitizeState"]);
 });
 
 check("readOfferedSpore and decodeSpore share the 1,024-character limit", () => {
@@ -362,6 +376,7 @@ check("a Forget heard from another tab writes nothing, and other messages are ig
   s.removeItem(DEFAULT_STORAGE_KEY); // the other tab forgot
   ch.deliver({ type: "FORGET", storageKey: DEFAULT_STORAGE_KEY });
   assert.equal(s.log.set, writes, "hearing a Forget writes nothing");
+  assert.deepEqual(ch.posted, [], "and posts nothing on");
   assert.equal(api.engine.getState().enabled, false);
   assert.equal(s.has(DEFAULT_STORAGE_KEY), false);
   // Other messages are ignored: with something else now stored (another tab
@@ -387,6 +402,10 @@ check("a write the browser refuses leaves the layer off, and says why", () => {
   assert.equal(e.getStorageStatus().persisted, false);
   e.dispatch({ type: "VOICE_INTERACT", voiceIndex: 1, ts: 2000 });
   assert.equal(e.getState().steps, 0, "nothing is learned while it is off");
+  // An import with "turn on" whose write is refused leaves it off too.
+  const ri = e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()), enable: true });
+  assert.equal(e.getState().enabled, false);
+  assert.equal(ri.reason, "storage-write-refused");
 });
 
 check("after a Forget the browser refuses, events, imports and Turn on in this tab don't bring the data back into use", () => {
@@ -414,7 +433,7 @@ check("after a Forget the browser refuses, events, imports and Turn on in this t
   assert.equal(e.getState().enabled, false);
   assert.equal(e.getStorageStatus().forgetRefused, true);
   // A pause, as in version 2.3, writes the still-stored data back marked off
-  // (docs/REVIEW-v2.4.md, note 1): it stops other tabs, adds nothing learned.
+  // (docs/REVIEW-v2.4.md, note 2): it stops other tabs, adds nothing learned.
   e.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
   const paused = JSON.parse(s.getItem(DEFAULT_STORAGE_KEY));
   assert.equal(paused.enabled, false);

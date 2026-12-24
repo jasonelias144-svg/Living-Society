@@ -78,7 +78,9 @@ New:
 9. **The voice links are symmetric.** Voice VI's links were `[1, 2, 8]`; they
    are now `[1, 2, 4, 8]`, matching voice V's link to VI, and Gemini's test
    checks that every link runs both ways. This changes which door NeuroMod's
-   rule suggests from voice VI.
+   rule suggests from voice VI, and what MycoNet's rule learns from a click on
+   VI (voice V's link is now strengthened rather than left to decay), so the
+   highlighted doors change too.
 
 ## What was checked
 
@@ -88,10 +90,12 @@ New:
 - **Gemini's test** passes as delivered: 182 assertions, run from outside the
   repository, on Node 22.
 - **The consent checks:** the 15 from version 2.3 pass, and nine are new:
-  - `readOfferedSpore` keeps nothing: no global it could store in or send
-    through is touched, the global names are unchanged, every result is
-    frozen with only the expected keys, and the same code reads the same
-    before and after other codes;
+  - `readOfferedSpore` keeps nothing: none of 28 named globals it could store
+    in or send through is touched, including ones only a browser has (`Image`,
+    `self`, `caches` and others, trapped in Node too), the global names are
+    unchanged, every result is frozen with only the expected keys, the same
+    code reads the same before and after other codes, and the module exports
+    only its eleven names;
   - `readOfferedSpore` and `decodeSpore` share the 1,024-character limit, and
     a longer code is refused as `invalid-length`;
   - the channel carries only `{ type: "FORGET", storageKey }`, and only after
@@ -117,20 +121,22 @@ New:
   `BroadcastChannel` by default, which keeps Node running after a test ends.
   The repository's own tests import this file first; it lets Node exit. It
   changes nothing in a browser and isn't part of the layer.
-- **`tests/readme_tabs.mjs`** and **`tests/pause_race.mjs`** pass; each only
-  gained the import of `node-channel.mjs`: all 43 two-tab cases of the
-  README's example, and the race cases, now 6 with Turn on with `adoptHeld`
-  in a tab that holds no import.
-- **`tests/breaks.py`:** 72 deliberate breaks, each caught by the test meant
+- **`tests/readme_tabs.mjs`** and **`tests/pause_race.mjs`** pass: all 43
+  two-tab cases of the README's example, and 6 race cases. `readme_tabs` only
+  gained the import of `node-channel.mjs`; `pause_race` gained it and a sixth
+  case, Turn on with `adoptHeld` in a tab that holds no import.
+- **`tests/breaks.py`:** 77 deliberate breaks, each caught by the test meant
   to catch it:
   - 35 unchanged from 2.3;
   - 7 rewritten for 2.4's code (an import saved while off, no size limit,
     events learned while off, Forget leaving the message log, and three on
     where Turn on starts from);
-  - 30 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
-    (five, including one that hands over the step count, one that looks at
-    storage and one that throws), the channel (seven), a refused write (two),
-    a refused Forget (seven), and a held import (nine);
+  - 35 new, for what 2.4 adds: the shared limit and `readOfferedSpore`
+    (eight, including one that hands over the step count, one that looks at
+    storage, one that throws, one that makes a request through `Image`, one
+    that keeps codes in an export, and one that checks the limit after base64
+    decoding), the channel (eight), a refused write (three), a refused Forget
+    (seven), and a held import (nine);
   - 1 retired: "the README's page marks an import from whether the layer is
     on, not whether it was saved". In 2.4 the layer turns itself off
     whenever a write is refused, so after an import "not saved" and "not on"
@@ -160,8 +166,10 @@ or smaller.
    storage event arrives, and storage holds `{enabled: true, steps: 4}`, the
    data B forgot. Without `adoptHeld`, and on 2.3, storage holds a fresh start.
    A can already read the empty storage here, so this is not the gap of note
-   7. The fix belongs in Gemini's code: that branch should clear `held` (or
-   keep the import itself).
+   7. There is a second route to the same state: an import with `enable`
+   whose write is refused also leaves `held` true, and a refused Turn on then
+   keeps it. The fix belongs in Gemini's code: those branches should clear
+   `held` (or keep the import itself).
 2. **After a refused Forget, the data still comes back, in three ways.** After a Forget the browser refused, the tab is off and shows the
    beginning, but the data is still stored.
    - **A restore from the back-and-forward cache, or another tab's save,**
@@ -207,10 +215,10 @@ or smaller.
    reading storage again is harmless, so nothing goes wrong; but a page with
    its own key should also pass its own `channelName`.
 7. **The remaining gap is unchanged:** input in the moment before a tab can
-   see a change made in another. The channel doesn't close it: Gemini's test
-   measures a message waiting behind a busy tab's task (about 25 ms behind a
-   25 ms task, in Node), as a `storage` event does. Its effect on the gap in a
-   browser wasn't measured.
+   see a change made in another. The channel isn't shown to close it: in
+   Node, Gemini's probe measured about 16 to 22 ms for an idle tab and about
+   25 ms behind a 25 ms task, so it shows little either way. Its effect on the
+   gap in a browser wasn't measured.
 
 ## Not checked
 
