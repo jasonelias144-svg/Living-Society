@@ -279,11 +279,28 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
   const box = loadSporeModule(Object.keys(sporeStore));
   const allowed = new Set([...BUILTINS, "atob", "btoa", ...box.own]);
   for (const name of box.own) assert.equal(typeof box.target[name], "function", `the module's top level puts only functions on the global (${name})`);
+  // While it loads, the module looks up and defines only its own functions.
+  assert.deepEqual([...new Set(box.log.load.lookups)].filter((k) => !box.own.includes(k)), [],
+    "while it loads, the module looks up only its own functions");
+  assert.deepEqual(box.log.load.writes.map((w) => w.replace(/^(set|define) /, "")).sort(), box.own.slice().sort(),
+    "and writes only their definitions");
   const good = box.exported.encodeSpore(box.exported.createBaselineState());
   // The inputs are made in the sandbox, so nothing in them leads elsewhere.
-  const inputs = box.makeInputs(`[${JSON.stringify(good)}, ${JSON.stringify(" " + good + " ")}, "", "   ", "x".repeat(1025), "not a spore",
-    '{"v":2}', null, undefined, 5, {}, [], { toString() { throw new Error("hostile"); } },
-    JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] })]`);
+  // Valid codes reach every branch of the reader: a returning visitor, an
+  // axis off the middle, each tempo and depth, either curiosity, and a tie
+  // in the ranking. Malformed ones reach each way decoding can fail.
+  const inputs = box.makeInputs(`(() => {
+    const code = (change) => { const s = createBaselineState(); change(s); return encodeSpore(s); };
+    return [${JSON.stringify(good)}, ${JSON.stringify(" " + good + " ")}, "", "   ", "x".repeat(1025), "not a spore",
+      '{"v":2}', "{damaged", btoa("not json"), btoa('{"v":1,"g":[1,2]}'), null, undefined, 5, {}, [],
+      { toString() { throw new Error("hostile"); } }, JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] }),
+      code((s) => { s.sessions = 7; s.axis = 12; }),
+      code((s) => { s.glion.eFast = 0.5; s.glion.gSlow = 0.45; s.neuromod.phasic = 0.9; s.neuromod.tonic = 0.2; }),
+      code((s) => { s.glion.eFast = 0.9; s.glion.gSlow = 0.9; s.axis = 97; s.myconet.shuttleU = -0.6; }),
+      code((s) => { s.myconet.conductance = s.myconet.conductance.map((c, i) => 0.1 + i / 10); s.myconet.shuttleU = 0.8; })];
+  })()`);
+  const decoded = inputs.filter((x) => typeof x === "string").map((x) => { try { return box.exported.decodeSpore(x); } catch (_e) { return null; } }).filter(Boolean);
+  assert.ok(decoded.some((d) => d.sessions > 1), "an input is a returning visitor's");
   const watched = reachable([...box.roots, inputs], [box.global]);
   const before = snapshot(watched);
   const staticsBefore = regExpStatics(box.regExps);
@@ -301,12 +318,12 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
     box.log.recording = false;
   }
   assert.ok(box.log.lookups.includes("JSON"), "the sandbox sees the reader's lookups");
-  assert.ok(watched.size > 500, "the sandbox lists the built-ins of both realms");
+  assert.ok(watched.size > 1000, "the walk from the sandbox's roots finds more than a thousand objects");
   assert.deepEqual([...new Set(box.log.lookups)].filter((k) => !allowed.has(k)), [],
     "the reader looks up only the language's built-ins, atob and btoa, and the module's own functions");
   assert.deepEqual(box.log.writes, [], "and writes nothing to the global");
   assert.ok(sameSnapshot(before, snapshot(watched)),
-    "everything reachable from both realms' built-ins, the module and the inputs is as it was");
+    "everything reachable from the sandbox's roots (its header lists them) is as it was");
   assert.deepEqual(regExpStatics(box.regExps), staticsBefore, "and so are the RegExp statics");
   const keptAfter = await keptBindings(box.exported.readOfferedSpore);
   assert.ok(keptBefore.length > 0, "V8 lists the module's constants");
@@ -327,11 +344,23 @@ await checkLater("readOfferedSpore keeps nothing, sends nothing and never throws
       assert.equal(r.visibility, "visitor-only");
       plain(r.signals, ["axis", "curiosity", "depth", "dominantVoices", "poleBalance", "tempo"], "its signals");
       plain(r.signals.dominantVoices, ["0", "1", "length"], "its dominant voices");
-      for (const k of ["axis", "curiosity", "depth", "poleBalance", "tempo"]) assert.ok(["number", "string"].includes(typeof r.signals[k]), k);
+      for (const v of r.signals.dominantVoices) assert.ok(Number.isInteger(v) && v >= 0 && v < 9, "a dominant voice is a voice's number");
+      assert.ok(Number.isInteger(r.signals.axis) && r.signals.axis >= 0 && r.signals.axis <= 100, "the axis is a number from 0 to 100");
+      assert.ok(typeof r.signals.poleBalance === "number" && Math.abs(r.signals.poleBalance) <= 1, "the pole balance is a number from -1 to 1");
+      assert.ok(["calm", "steady", "brisk"].includes(r.signals.tempo), "the tempo is one of three words");
+      assert.ok(["light", "balanced", "deep"].includes(r.signals.depth), "the depth is one of three words");
+      assert.ok(["explore", "focus"].includes(r.signals.curiosity), "the curiosity is one of two words");
     } else {
       plain(r, ["ok", "reason"], "a refusal");
     }
   }
+  // The inputs reached every branch.
+  const readOk = results.filter((r) => r.ok);
+  for (const [k, all] of [["tempo", ["calm", "steady", "brisk"]], ["depth", ["light", "balanced", "deep"]], ["curiosity", ["explore", "focus"]]]) {
+    assert.deepEqual([...new Set(readOk.map((r) => r.signals[k]))].sort(), all.slice().sort(), `the inputs reach every ${k}`);
+  }
+  assert.ok(readOk.some((r) => r.signals.axis !== 50), "and an axis off the middle");
+  assert.deepEqual([...new Set(results.filter((r) => !r.ok).map((r) => r.reason))].sort(), ["invalid-length", "malformed-spore"], "and both refusals");
   // The same code reads the same before and after other codes, and the same
   // as the module itself reads it outside the sandbox.
   assert.deepEqual(results[0], results[results.length - 1]);

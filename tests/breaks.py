@@ -13,7 +13,7 @@ unchanged copy fails any of the four tests.
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
 version 2.3, with thirty-two new breaks, 2026-12-23; brought up to version
 2.4, 2026-12-24: seven breaks rewritten for the new code, one retired (see
-RETIRED below) and fifty-six new ones for what version 2.4 adds.
+RETIRED below) and sixty-six new ones for what version 2.4 adds.
 """
 import shutil
 import subprocess
@@ -320,6 +320,7 @@ BREAKS = [
      "          reloadFromStorage(\"broadcast-forget\");\n",
      "          reloadFromStorage(\"broadcast-forget\");\n          channel.postMessage(data);\n",
      CONSENT, "writes nothing, and other messages"),
+    # From the fourth review of version 2.4.
     ("the reader sends a code after a microtask (the fourth review of #8)", STORE,
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  (async () => {})().then(() => { if (typeof Image === \"function\") new Image().src = \"/x?\" + trimmed; });",
@@ -360,6 +361,7 @@ BREAKS = [
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
      "const offered = [];\nexport function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  offered.push(trimmed);",
      CONSENT, "readOfferedSpore keeps nothing"),
+    # From the fifth review of version 2.4.
     ("the reader reaches the global through Object's function constructor (the fifth review of #8)", STORE,
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
      "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  try { Object.constructor(\"return this\")().localStorage?.setItem(\"offered\", trimmed); } catch (_e) {}",
@@ -400,10 +402,52 @@ BREAKS = [
      "export function clamp(v, lo, hi) {",
      "export function clamp(v, lo, hi) {\n  clamp.prototype[Object.keys(clamp.prototype).length] = v;",
      CONSENT, "readOfferedSpore keeps nothing"),
+    # From the fourth review of version 2.4, on the channel.
     ("hearing a Forget posts it on again, a moment later", ADAPTER,
      "          reloadFromStorage(\"broadcast-forget\");\n",
      "          reloadFromStorage(\"broadcast-forget\");\n          setTimeout(() => channel.postMessage(data), 0);\n",
      CONSENT, "writes nothing, and other messages"),
+    # From the sixth review of version 2.4.
+    ("a feature test hoisted to the module's top level, then storage (the sixth review of #8)", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "const inBrowser = typeof window !== \"undefined\";\nexport function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  if (inBrowser) sessionStorage.setItem(\"offered-spore\", trimmed);",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader loads a module by dynamic import", STORE,
+     "const dominantVoices = Object.freeze([ranked[0].idx, ranked[1].idx]);",
+     "const dominantVoices = Object.freeze([ranked[0].idx, ranked[1].idx]);\n  void import(`./voices/voice-${ranked[0].idx}.js`).catch(() => {});",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader stores a returning visitor's code", STORE,
+     "  const ranked = s.myconet.conductance",
+     "  if (s.sessions > 1 && typeof sessionStorage === \"object\") sessionStorage.setItem(\"offered-spore\", trimmed);\n  const ranked = s.myconet.conductance",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader keeps a code that fails to parse", STORE,
+     "  } catch (_err) {\n    return Object.freeze({ ok: false, reason: \"malformed-spore\" });",
+     "  } catch (_err) {\n    if (_err && _err.name === \"SyntaxError\") globalThis.name = trimmed;\n    return Object.freeze({ ok: false, reason: \"malformed-spore\" });",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader hangs a code on this context's BigInt", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  (0n).constructor.lastSpore = trimmed;",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader hangs a code on the array iterator's prototype", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  Object.getPrototypeOf([].values()).lastSpore = trimmed;",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader hangs a code on this context's TypeError", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  try { null.x; } catch (e) { e.constructor.lastSpore = trimmed; }",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader swaps a helper prototype's prototype", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  Object.setPrototypeOf(clamp.prototype, Object.freeze({ lastSpore: trimmed }));",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("the reader counts codes in a bigint of the module", STORE,
+     "export function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";",
+     "let offeredCount = 0n;\nexport function readOfferedSpore(rawStr) {\n  const trimmed = typeof rawStr === \"string\" ? rawStr.trim() : \"\";\n  offeredCount += 1n;",
+     CONSENT, "readOfferedSpore keeps nothing"),
+    ("a dominant voice is replaced by the code", STORE,
+     "const dominantVoices = Object.freeze([ranked[0].idx, ranked[1].idx]);",
+     "const dominantVoices = Object.freeze([trimmed, ranked[1].idx]);",
+     CONSENT, "readOfferedSpore keeps nothing"),
 ]
 
 # Retired for version 2.4: no longer a break, because the layer now turns

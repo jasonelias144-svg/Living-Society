@@ -1,24 +1,33 @@
 /* Runs src/spore-store.js in a sandbox that sees what it touches (CC0-1.0).
  *
  * Used by tests/consent_checks.mjs to check that readOfferedSpore keeps and
- * sends nothing that this sandbox can see. The module (which imports
- * nothing) is run as a strict script in a node:vm context whose global is a
- * Proxy. The Proxy records every global name the code looks up and every
- * write to the global, during a call and after it, until the caller stops
+ * sends nothing that this sandbox can see. The module, which must import
+ * nothing (its text is refused if it holds import, statically or as
+ * import(), or import.meta), is run as a strict script in a node:vm context
+ * whose global is a Proxy. The Proxy records every global name the code
+ * looks up and every write to the global: while the module loads (kept apart
+ * as `load`), and during a call and after it, until the caller stops
  * recording. The language's built-ins the module may use come from a
  * second, plain context, and atob and btoa are wrapped there. In both
  * contexts the function constructors (Function, and the async and generator
  * ones) are replaced with one that reports its use, since a function made
- * from text reaches its context's global. Everything reachable from the two
- * realms' built-ins, the module and the inputs is listed property by
- * property, so a value hung anywhere among them is seen; so is a change to
- * the legacy RegExp statics (RegExp.input and the rest). V8's inspector lists
- * the bindings the module's functions keep (its top-level constants).
+ * from text reaches its context's global. Everything reachable from a list
+ * of roots is listed property by property, with each object's prototype and
+ * extensibility, so a value hung on any of them is seen: the module and the
+ * global it defines, the inputs, all of the other context's globals, and
+ * this context's built-ins that code reaches through literals and the
+ * errors the engine makes (objects, arrays, functions of each kind, regular
+ * expressions, promises, bigints, symbols, array and string iterators, and
+ * TypeError and RangeError). So is a change to the legacy RegExp statics
+ * (RegExp.input and the rest). V8's inspector lists the bindings the
+ * module's functions keep (its top-level constants), with their values.
  *
- * Its limits: code written to get round it (V8's stack-trace API, say) is
- * left to review, and it is not a page: an unknown global reads as undefined
- * rather than throwing, and the module's top-level functions are properties
- * of the global, not module bindings.
+ * Its limits: an object of this context's that none of those roots reaches
+ * (its SyntaxError, say), and code written to get round the sandbox (V8's
+ * stack-trace API, say), are left to review. It is not a page: an unknown
+ * global reads as undefined rather than throwing, and the module's top-level
+ * functions are properties of the global, not module bindings. And it sees
+ * only the branches the caller's inputs reach.
  *
  * Written by Claude (AI), technical lead, 2026-12-24.
  */
@@ -33,8 +42,8 @@ const BUILTIN_SOURCE = "({ Object, JSON, Math, Number, String, Array, Error, Boo
 
 export function loadSporeModule(exportNames) {
   const source = readFileSync(new URL("../src/spore-store.js", import.meta.url), "utf8");
-  if (/^\s*import\b/m.test(source) || /^\s*export\s+(default|\{|\*)/m.test(source)) {
-    throw new Error("the sandbox runs only a module that imports nothing and exports by declaration");
+  if (/\bimport\b/.test(source) || /^\s*export\s+(default|\{|\*)/m.test(source)) {
+    throw new Error("the sandbox runs only a module that imports nothing, by any form, and exports by declaration");
   }
   const script = '"use strict";\n' + source.replace(/^export /gm, "") + `\n;({ ${exportNames.join(", ")} })`;
 
@@ -69,7 +78,15 @@ export function loadSporeModule(exportNames) {
   given.globalThis = global; // as in a page, the global names itself
   const context = vm.createContext(global);
   vm.runInContext(POISON, context)(() => note("(a function constructor)"));
-  const exported = vm.runInContext(script, context);
+  // What the module looks up and writes while it loads, kept apart.
+  log.recording = true;
+  let exported;
+  try {
+    exported = vm.runInContext(script, context);
+  } finally {
+    log.recording = false;
+  }
+  log.load = { lookups: log.lookups.splice(0), writes: log.writes.splice(0) };
   // The module's own functions: what its top level put on the global.
   const own = Reflect.ownKeys(target).map(String);
   // Where to start listing what code could hang a value on: this context's
@@ -79,8 +96,15 @@ export function loadSporeModule(exportNames) {
     target, exported,
     // (A primitive's constructor is read in this context, so it is this
     // context's String, Number or Boolean.)
-    ...vm.runInContext("[{}, [], function () {}, async () => {}, function* () {}, async function* () {}, /x/, (async () => {})(), ''.constructor, (0).constructor, true.constructor]", context),
-    ...Object.values(builtins),
+    ...vm.runInContext(`(() => {
+      const iterator = Object.getOwnPropertySymbols(Object.getPrototypeOf([])).find((s) => String(s) === "Symbol(Symbol.iterator)");
+      const thrown = (f) => { try { f(); } catch (e) { return e; } };
+      return [{}, [], function () {}, async () => {}, function* () {}, async function* () {}, /x/, (async () => {})(),
+        ''.constructor, (0).constructor, true.constructor, (0n).constructor, iterator.constructor,
+        [].values(), ''[iterator](), 'x'.matchAll(/x/g),
+        thrown(() => null.x), thrown(() => (1).toFixed(500))];
+    })()`, context),
+    ...vm.runInContext("[globalThis, ...Object.getOwnPropertyNames(globalThis).map((k) => globalThis[k])]", realm),
     given.atob, given.btoa,
   ];
   // Inputs made in this context, so nothing in them leads elsewhere.
@@ -110,14 +134,14 @@ export function reachable(roots, skip = []) {
 // Every own property of each object, with its descriptor, and whether the
 // object can still be extended, to compare later.
 export function snapshot(objects) {
-  return [...objects].map((o) => [o, Object.isExtensible(o), Reflect.ownKeys(o).map((k) => [k, Reflect.getOwnPropertyDescriptor(o, k)])]);
+  return [...objects].map((o) => [o, Object.isExtensible(o), Reflect.getPrototypeOf(o), Reflect.ownKeys(o).map((k) => [k, Reflect.getOwnPropertyDescriptor(o, k)])]);
 }
 
 export function sameSnapshot(a, b) {
   if (a.length !== b.length) return false;
-  return a.every(([o, ext, props], i) => {
-    const [o2, ext2, props2] = b[i];
-    return o === o2 && ext === ext2 && props.length === props2.length && props.every(([k, d], j) => {
+  return a.every(([o, ext, proto, props], i) => {
+    const [o2, ext2, proto2, props2] = b[i];
+    return o === o2 && ext === ext2 && proto === proto2 && props.length === props2.length && props.every(([k, d], j) => {
       const [k2, d2] = props2[j];
       return Object.is(k, k2) && ["value", "get", "set", "writable", "enumerable", "configurable"].every((f) => Object.is(d[f], d2[f]));
     });
@@ -146,7 +170,10 @@ export async function keptBindings(fn) {
       if (!/^\d+$/.test(entry.name)) continue;
       if (/^(Global|With Block)$/.test(entry.value.description)) continue;
       const inner = await session.post("Runtime.getProperties", { objectId: entry.value.objectId, ownProperties: true });
-      for (const v of inner.result) kept.push({ scope: entry.value.description, name: v.name, type: v.value?.type, value: v.value?.value });
+      for (const v of inner.result) {
+        kept.push({ scope: entry.value.description, name: v.name, type: v.value?.type, value: v.value?.value,
+          unserializable: v.value?.unserializableValue, description: v.value?.description });
+      }
     }
   } finally {
     delete globalThis.__sporeProbe;
