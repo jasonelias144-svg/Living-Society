@@ -1,4 +1,4 @@
-/* Layer 1: Inter-Organism Event Bus (Pub/Sub Mediator Pattern) — v2.3
+/* Layer 1: Inter-Organism Event Bus (Pub/Sub Mediator Pattern) — v2.4
  * CC0-1.0 · Zero dependencies · Zero DOM access · Bounded ring buffer
  */
 export function createMycoLinkBus(maxPackets = 24) {

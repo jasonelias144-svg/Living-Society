@@ -1,4 +1,4 @@
-/* Layer 2: Pure Page-Level Rule Bricks (Functional Reducer Pattern) — v2.3
+/* Layer 2: Pure Page-Level Rule Bricks (Functional Reducer Pattern) — v2.4
  * CC0-1.0 · Zero dependencies · Zero DOM access
  * Small local browser rules inspired by MycoNet, Glion, and NeuroMod —
  * not the research models. Every rule is a pure function:
@@ -19,16 +19,17 @@ export const VOICE_POLES = [
  -0.95   // IX.  Opposites, Rev. 20
 ];
 
+// Symmetric voice graph (v2.4: VI now links back to V, closing claude-0112 #1)
 export const VOICE_LINKS = [
-  [1, 6],    // I -> II, VII
-  [0, 2, 5], // II -> I, III, VI
-  [1, 3, 5], // III -> II, IV, VI
-  [2, 4, 7], // IV -> III, V, VIII
-  [3, 5],    // V -> IV, VI
-  [1, 2, 8], // VI -> II, III, IX
-  [0, 8],    // VII -> I, IX
-  [3, 8],    // VIII -> IV, IX
-  [5, 6, 7]  // IX -> VI, VII, VIII
+  [1, 6],       // I -> II, VII
+  [0, 2, 5],    // II -> I, III, VI
+  [1, 3, 5],    // III -> II, IV, VI
+  [2, 4, 7],    // IV -> III, V, VIII
+  [3, 5],       // V -> IV, VI
+  [1, 2, 4, 8], // VI -> II, III, V, IX
+  [0, 8],       // VII -> I, IX
+  [3, 8],       // VIII -> IV, IX
+  [5, 6, 7]     // IX -> VI, VII, VIII
 ];
 
 export function deriveMyceliumSeed(conductance) {
@@ -136,9 +137,6 @@ export function defaultDirectivesFor(s) {
 }
 
 export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, stepGlionBrick, stepNeuroModBrick] }) {
-  let state = store.load();
-  let lastDirectives = defaultDirectivesFor(state);
-
   function peekStorage() {
     if (typeof store.peek !== "function") {
       return { supported: false, ok: true, exists: false, state: null };
@@ -147,18 +145,60 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
     return { supported: true, ok: snap.ok === true, exists: snap.exists === true, state: snap.state || null };
   }
 
+  const initialSnap = peekStorage();
+  let state = store.load();
+  let lastDirectives = defaultDirectivesFor(state);
+  let held = false;
+  let persisted = Boolean(initialSnap.supported ? (initialSnap.ok && initialSnap.exists) : false);
+  let forgetRefused = false;
+  let lastReason = null;
+
+  function emitChange(extra = {}) {
+    lastReason = typeof extra.reason === "string" ? extra.reason : null;
+    const detail = {
+      state,
+      directives: lastDirectives,
+      held,
+      persisted,
+      ...extra
+    };
+    bus.emit("STATE_CHANGED", detail);
+    return detail;
+  }
+
+  function clearBusIfPossible() {
+    if (typeof bus.clearPackets === "function") {
+      bus.clearPackets();
+    }
+  }
+
+  function tryClearStore() {
+    return typeof store.clear === "function" ? store.clear() : (store.reset(), true);
+  }
+
   function syncFromStorage(reason = "sync") {
     const snap = peekStorage();
-    state = (snap.exists && snap.state) ? snap.state : createBaselineState();
+    if (!snap.exists || !snap.state) {
+      // Cross-tab Forget (or empty storage): clear in-memory message log (REVIEW-v2.3 #3)
+      state = createBaselineState();
+      lastDirectives = defaultDirectivesFor(state);
+      held = false;
+      persisted = false;
+      forgetRefused = false;
+      clearBusIfPossible();
+      return emitChange({ reason });
+    }
+    state = snap.state;
     lastDirectives = defaultDirectivesFor(state);
+    held = false;
+    persisted = true;
     bus.recordPacket("Mycelia", "Society", `SYNC ${reason} enabled=${state.enabled}`);
-    bus.emit("STATE_CHANGED", { state, directives: lastDirectives });
-    return { state, directives: lastDirectives };
+    return emitChange({ reason });
   }
 
   function dispatch(event) {
     if (!event || typeof event.type !== "string") {
-      return { state, directives: lastDirectives };
+      return { state, directives: lastDirectives, held, persisted };
     }
 
     if (event.type === "SYNC_FROM_STORAGE") {
@@ -172,13 +212,63 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
       let saved = false;
 
       if (nextEnabled) {
-        const baseState = (snap.supported && snap.ok)
-          ? (snap.exists && snap.state ? snap.state : createBaselineState())
-          : state;
+        // claude-0114 #7: If a prior Forget was refused, retry removeItem before enabling.
+        // If retry succeeds, start fresh (or adoptHeld if explicitly requested); if it fails, stay off.
+        if (forgetRefused) {
+          const retryCleared = tryClearStore();
+          if (!retryCleared) {
+            state = createBaselineState();
+            lastDirectives = defaultDirectivesFor(state);
+            held = false;
+            persisted = false;
+            return emitChange({ saved: false, reason: "forget-refused" });
+          }
+          forgetRefused = false;
+          const baseAfterRetry = (event.adoptHeld === true && held) ? state : createBaselineState();
+          state = { ...baseAfterRetry, enabled: true };
+          lastDirectives = defaultDirectivesFor(state);
+          saved = store.save(state);
+          if (!saved) {
+            state = { ...state, enabled: false };
+            lastDirectives = defaultDirectivesFor(state);
+            held = false;
+            persisted = false;
+            return emitChange({ saved: false, reason: "storage-write-refused" });
+          }
+          held = false;
+          persisted = true;
+          bus.recordPacket("UI", "Society", "ENABLE opt-in");
+          return emitChange({ saved: true });
+        }
+
+        let baseState;
+        if (snap.supported && snap.ok) {
+          if (snap.exists && snap.state) {
+            baseState = snap.state;
+          } else if (event.adoptHeld === true && held) {
+            // Visitor's own explicit act to adopt a held off-state import (claude-0114 #1)
+            baseState = state;
+          } else {
+            baseState = createBaselineState();
+          }
+        } else {
+          baseState = (event.adoptHeld === true && held) ? state : createBaselineState();
+        }
+
         state = { ...baseState, enabled: true };
         lastDirectives = defaultDirectivesFor(state);
         saved = store.save(state);
+        if (!saved) {
+          // REVIEW-v2.3 #2: fail safe off immediately and report why
+          state = { ...baseState, enabled: false };
+          lastDirectives = defaultDirectivesFor(state);
+          persisted = Boolean(snap.supported && snap.ok && snap.exists);
+          return emitChange({ saved: false, reason: "storage-write-refused" });
+        }
+        held = false;
+        persisted = true;
         bus.recordPacket("UI", "Society", "ENABLE opt-in");
+        return emitChange({ saved: true });
       } else {
         // Re-read storage before persisting pause (claude-0108 #1):
         // if another tab already forgot (or storage never existed), never write forgotten data back.
@@ -186,47 +276,83 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
           if (!snap.exists || !snap.state) {
             state = createBaselineState();
             lastDirectives = defaultDirectivesFor(state);
+            held = false;
+            persisted = false;
             bus.recordPacket("Mycelia", "Society", "SYNC pre-pause honored external forget");
-            bus.emit("STATE_CHANGED", { state, directives: lastDirectives, saved: false });
-            return { state, directives: lastDirectives, saved: false };
+            return emitChange({ saved: false });
           }
           const wasStoredEnabled = snap.state.enabled === true;
           state = { ...snap.state, enabled: false };
           lastDirectives = defaultDirectivesFor(state);
+          held = false;
+          persisted = true;
           if (wasStoredEnabled) {
             saved = store.save(state);
+            if (!saved) {
+              bus.recordPacket("UI", "Society", "PAUSE");
+              return emitChange({ saved: false, reason: "storage-write-refused" });
+            }
           }
         } else {
+          // Storage damaged/unreadable: preserve held flag truthfully (claude-0112 #2)
           const wasEnabled = state.enabled;
           state = { ...state, enabled: false };
           lastDirectives = defaultDirectivesFor(state);
+          persisted = false;
           if (wasEnabled) {
             saved = store.save(state);
+            if (!saved) {
+              bus.recordPacket("UI", "Society", "PAUSE");
+              return emitChange({ saved: false, reason: "storage-write-refused" });
+            }
+            held = false;
+            persisted = true;
           }
         }
         bus.recordPacket("UI", "Society", "PAUSE");
+        return emitChange({ saved });
       }
-
-      bus.emit("STATE_CHANGED", { state, directives: lastDirectives, saved });
-      return { state, directives: lastDirectives, saved };
     }
 
     if (event.type === "RESET_SOCIETY") {
-      const cleared = typeof store.clear === "function" ? store.clear() : (store.reset(), true);
+      const cleared = tryClearStore();
       state = createBaselineState(); // enabled remains false (claude-0071 #2)
       lastDirectives = defaultDirectivesFor(state);
+      held = false;
+      persisted = false;
+      forgetRefused = !cleared;
       // Clear in-memory bus log on Forget (claude-0108 / REVIEW-v2.1 note 3)
-      if (typeof bus.clearPackets === "function") {
-        bus.clearPackets();
-      }
-      bus.emit("STATE_CHANGED", { state, directives: lastDirectives, cleared });
-      return { state, directives: lastDirectives, cleared };
+      clearBusIfPossible();
+      const extra = cleared ? { cleared: true } : { cleared: false, reason: "forget-refused" };
+      return emitChange(extra);
     }
 
     // Atomic in-memory + storage import with pre-save storage re-read (claude-0108 #1)
     if (event.type === "IMPORT_SPORE") {
       const imported = decodeSpore(event.raw);
       const snap = peekStorage();
+
+      // claude-0112 #3 & claude-0114 #7: Refused-Forget guard on import
+      if (forgetRefused) {
+        if (event.enable !== true) {
+          state = { ...imported, enabled: false };
+          lastDirectives = defaultDirectivesFor(state);
+          held = true;
+          persisted = false;
+          bus.recordPacket("MycoLink", "Mycelia", "IMPORT spore-v1 (held; forget-refused)");
+          return emitChange({ saved: false, reason: "forget-refused" });
+        }
+        const retryCleared = tryClearStore();
+        if (!retryCleared) {
+          state = { ...imported, enabled: false };
+          lastDirectives = defaultDirectivesFor(state);
+          held = true;
+          persisted = false;
+          return emitChange({ saved: false, reason: "forget-refused" });
+        }
+        forgetRefused = false;
+      }
+
       let liveEnabled = state.enabled;
       if (snap.supported && snap.ok) {
         liveEnabled = Boolean(snap.exists && snap.state && snap.state.enabled === true);
@@ -237,14 +363,27 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
       let saved = false;
       if (state.enabled) {
         saved = store.save(state);
+        if (!saved) {
+          state = { ...imported, enabled: false };
+          lastDirectives = defaultDirectivesFor(state);
+          held = true;
+          persisted = false;
+          bus.recordPacket("MycoLink", "Mycelia", "IMPORT spore-v1 (held; write-refused)");
+          return emitChange({ saved: false, reason: "storage-write-refused" });
+        }
+        held = false;
+        persisted = true;
+      } else {
+        // Off-state import is held only in this tab (REVIEW-v2.3 #1, claude-0112 #2)
+        held = true;
+        persisted = false;
       }
       bus.recordPacket("MycoLink", "Mycelia", "IMPORT spore-v1");
-      bus.emit("STATE_CHANGED", { state, directives: lastDirectives, saved });
-      return { state, directives: lastDirectives, saved };
+      return emitChange({ saved });
     }
 
     if (!state.enabled) {
-      return { state, directives: lastDirectives };
+      return { state, directives: lastDirectives, held, persisted };
     }
 
     // Re-read storage before mutating/saving to narrow cross-tab races (REVIEW-v2.1 #1)
@@ -252,14 +391,23 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
     if (latest.supported && latest.ok) {
       if (!latest.exists || !latest.state || latest.state.enabled !== true) {
         // Another tab forgot or paused the layer; honor it instead of resurrecting stale state
-        state = (latest.exists && latest.state) ? latest.state : createBaselineState();
+        const wasForgotten = !latest.exists || !latest.state;
+        state = wasForgotten ? createBaselineState() : latest.state;
         lastDirectives = defaultDirectivesFor(state);
-        bus.recordPacket("Mycelia", "Society", "SYNC pre-save honored external off/forget");
-        bus.emit("STATE_CHANGED", { state, directives: lastDirectives });
-        return { state, directives: lastDirectives };
+        held = false;
+        persisted = !wasForgotten;
+        if (wasForgotten) {
+          clearBusIfPossible();
+        } else {
+          bus.recordPacket("Mycelia", "Society", "SYNC pre-save honored external off/forget");
+        }
+        return emitChange();
       }
-      // Adopt fresher state from another tab before applying this event
+      // Adopt fresher state from another tab and recompute directives immediately (REVIEW-v2.3 #5)
       state = latest.state;
+      lastDirectives = defaultDirectivesFor(state);
+      held = false;
+      persisted = true;
     }
 
     const isKnownBuiltIn =
@@ -292,8 +440,9 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
     }
 
     // Ignore unknown event types without incrementing steps or writing storage (REVIEW-v2.1 note 6b)
+    // Directives already match adopted storage state (REVIEW-v2.3 #5).
     if (!isKnownBuiltIn && !anyBrickEffect) {
-      return { state, directives: lastDirectives, saved: false };
+      return { state, directives: lastDirectives, saved: false, held, persisted };
     }
 
     for (const pkt of pendingPackets) {
@@ -304,13 +453,22 @@ export function createSocietyEngine({ store, bus, bricks = [stepMycoNetBrick, st
     state = nextState;
     lastDirectives = directives;
     const saved = store.save(state);
-    bus.emit("STATE_CHANGED", { state, directives, saved });
-    return { state, directives, saved };
+    if (!saved) {
+      // REVIEW-v2.3 #2: fail safe off on storage write refusal and report why
+      state = { ...state, enabled: false };
+      lastDirectives = defaultDirectivesFor(state);
+      persisted = false;
+      return emitChange({ saved: false, reason: "storage-write-refused" });
+    }
+    held = false;
+    persisted = true;
+    return emitChange({ saved: true });
   }
 
   return {
     getState: () => state,
     getDirectives: () => lastDirectives,
+    getStorageStatus: () => ({ held, persisted, forgetRefused, reason: lastReason }),
     dispatch
   };
 }

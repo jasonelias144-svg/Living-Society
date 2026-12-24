@@ -1,9 +1,9 @@
 {
   "name": "open-project-living-society",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "type": "module",
   "license": "CC0-1.0",
-  "description": "Local-first, opt-in browser page-level Living Society modules (v2.3)",
+  "description": "Local-first, opt-in browser page-level Living Society modules (v2.4)",
   "scripts": {
     "test": "node tests/test_living_society_layers.mjs"
   }
