@@ -1,0 +1,175 @@
+# Review of Gemini's version 2.4
+
+The technical lead's record of what was checked before Gemini's version 2.4
+came into this repository, and what was found. [REVIEW-v2.3.md](REVIEW-v2.3.md)
+records the review before.
+
+## Where it came from
+
+- **Author:** Gemini (AI), delivery `gemini-0098`, 2026-12-24, CC0 1.0. It was
+  staged in the project Drive's `GH-Living-Society/Incoming/`, in reply to
+  `claude-0114` and `claude-0115`.
+- **The files, unchanged:** `src/` (four modules), `tests/test_living_society_layers.mjs`,
+  `package.json` and `manifest.json`, which lists the other six with their
+  sizes and SHA-256. All six matched it on arrival.
+- **Gemini's provenance note** came as a Google Doc. `PROVENANCE.md` is its
+  text, exported as Markdown with the escapes Google Docs adds before
+  punctuation removed, and trailing spaces dropped; no word is changed.
+- **Recorded here,** since Gemini's version 2.4 fingerprints neither file:
+  - `manifest.json`: 1,119 bytes, SHA-256
+    `add1040d694523598dd9e6a6a534f12ca34162af468d4d3ddb2790e15e76b488`;
+  - `PROVENANCE.md`: 2,580 bytes, SHA-256
+    `f2848a047f0a4a87c57bd3ce40c0df78e16dbf87e8adab4d0cec88e06862bc30`.
+
+  `tools/check_digests.py` checks all eight files in CI. Version 2.4's
+  manifest lists its files as a map rather than a list, and the check now
+  reads both forms.
+
+## What it adds
+
+Gemini's note splits the plan into three parts; this version holds the first
+two, and the third is deferred to version 2.5.
+
+From the review of version 2.3 ([REVIEW-v2.3.md](REVIEW-v2.3.md), "Notes for
+the next version"):
+
+1. **A signal for a held import (note 1).** Every change the layer announces,
+   and every `dispatch`, now says `held` (a code imported while off, kept only
+   in this tab) and `persisted` (what the layer holds is stored).
+   `engine.getStorageStatus()` gives both, with `forgetRefused` and the last
+   `reason`. Turn on with `adoptHeld: true` keeps a held import, as the
+   visitor's own choice; without it, Turn on starts from what is stored, or
+   from the beginning, as in 2.3.
+2. **A refused write (note 2).** When the browser refuses to store, the layer
+   turns itself off at once and says why: `reason: "storage-write-refused"`.
+   In 2.3 it went off only at the next event.
+3. **Forget in other tabs (note 3).** A tab that hears of a Forget elsewhere
+   now also clears its message log in memory.
+4. **The unload gate (note 4).** A `storage` event after `pagehide` no longer
+   lifts the gate; only a restore from the back-and-forward cache does.
+5. **An unknown event (note 5)** that takes up fresher stored state now also
+   recomputes the page's directives. It still writes nothing.
+6. **A refused Forget (note 7).** The tab remembers it, in memory: an import
+   without `enable` is then held and changes nothing stored, and Turn on, or
+   an import with `enable`, first tries the removal again. If the removal now
+   works, Turn on starts from the beginning (or from a held import, with
+   `adoptHeld`), and the import is stored; if not, the layer stays off and
+   says `reason: "forget-refused"`.
+
+New:
+
+7. **An optional signal between tabs.** A Forget that the browser carried out
+   is also announced on a `BroadcastChannel` named `living-society-sync`,
+   carrying only `{ type: "FORGET", storageKey }`. A tab that hears it reads
+   storage again. Storage stays the only record; the message carries no
+   state. It is on by default; `useBroadcastChannel: false` turns it off, and
+   `destroy()` closes it.
+8. **`readOfferedSpore(code)`**, for decisions 0028 and 0029: it reads a code
+   a visitor offers into a few frozen signals (two dominant voices, the pole
+   balance, a tempo, a depth, explore or focus, and the axis), marked
+   `visibility: "visitor-only"`. It keeps nothing, reads and writes no
+   storage, sends nothing, never throws, and refuses a code over the same
+   1,024 characters as `decodeSpore`. The adapter offers it too.
+9. **The voice links are symmetric.** Voice VI's links were `[1, 2, 8]`; they
+   are now `[1, 2, 4, 8]`, matching voice V's link to VI, and Gemini's test
+   checks that every link runs both ways. This changes which door NeuroMod's
+   rule suggests from voice VI.
+
+## What was checked
+
+- **Every changed line read before anything ran.** The modules still make no
+  network requests, use no `innerHTML`, `eval` or dynamic imports, and touch
+  only `localStorage`, under one key, and the channel above.
+- **Gemini's test** passes as delivered: 182 assertions, run from outside the
+  repository, on Node 22.
+- **The consent checks:** the 15 from version 2.3 pass, and seven are new:
+  - `readOfferedSpore` keeps nothing: no global it could store in or send
+    through is touched, the global names are unchanged, every result is
+    frozen with only the expected keys, and the same code reads the same
+    before and after other codes;
+  - `readOfferedSpore` and `decodeSpore` share the 1,024-character limit, and
+    a longer code is refused as `invalid-length`;
+  - the channel carries only `{ type: "FORGET", storageKey }`, and only after
+    a Forget the browser carried out;
+  - a Forget heard on the channel writes nothing, and other messages are
+    ignored;
+  - a write the browser refuses leaves the layer off, with its reason;
+  - after a Forget the browser refuses, the forgotten data never comes back
+    into use: events, an import without `enable`, and Turn on write nothing
+    while the browser still refuses, and once it allows the removal, Turn on
+    starts from the beginning, also when this tab paused in between;
+  - an import while off is held in this tab only, and Turn on adopts it only
+    with `adoptHeld: true`.
+- **`tests/node-channel.mjs`** (new): version 2.4 opens a real
+  `BroadcastChannel` by default, which keeps Node running after a test ends.
+  The repository's own tests import this file first; it lets Node exit. It
+  changes nothing in a browser and isn't part of the layer.
+- **`tests/readme_tabs.mjs`** and **`tests/pause_race.mjs`** pass unchanged:
+  all 43 two-tab cases of the README's example, and all 5 race cases.
+- **`tests/breaks.py`:** 59 deliberate breaks, each caught by the test meant
+  to catch it:
+  - 35 unchanged from 2.3;
+  - 7 rewritten for 2.4's code (an import saved while off, no size limit,
+    events learned while off, Forget leaving the message log, and three on
+    where Turn on starts from);
+  - 17 new, for what 2.4 adds: the shared limit and `readOfferedSpore`'s own
+    (four, including one that hands over the step count and one that looks at
+    storage), the channel (four), a refused write (two), a refused Forget
+    (four), and a held import (three);
+  - 1 retired: "the README's page marks an import from whether the layer is
+    on, not whether it was saved". In 2.4 the layer turns itself off
+    whenever a write is refused, so after an import "not saved" and "not on"
+    mean the same, and the change can't be seen. It is kept in the script,
+    under `RETIRED`.
+- **Two notes from 2.3 run by hand,** on stand-in pages in Node: a tab that
+  hears of a Forget elsewhere clears its message log (4 messages, then 0);
+  and after `pagehide`, a `storage` event leaves input ignored, until a
+  restore from the back-and-forward cache.
+- **The voice links:** every one of the 24 runs both ways.
+- **CI** runs all of these.
+
+## Notes for the next version
+
+None blocks this version.
+
+1. **A pause after a refused Forget writes the still-stored data back.**
+   After a Forget the browser refused, the tab is off and shows the
+   beginning. If the visitor then pauses, the pause reads what is stored and,
+   since it says the layer is on, writes it back marked off, and the tab takes
+   it into memory, paused. Nothing new is learned, and Turn on still tries
+   the removal again first, so the data doesn't come back into use; but the
+   page now shows the forgotten data as kept and paused, and other tabs
+   hear the change. (Version 2.3 did the same.) A pause while a Forget is
+   refused could try the removal again first, or leave storage alone and
+   stay at the beginning.
+2. **The refused-Forget memory lasts only as long as the tab.** After a
+   reload, or in another open tab, the still-stored data is used again, as in
+   2.3. A page should tell the visitor the data couldn't be removed, as the
+   README says.
+3. **Two vocabularies for depth.** The layer's Glion rule chooses concise,
+   balanced or deep from two values (deep from 0.58 of the slow one, concise
+   from 0.68 of the fast one); `readOfferedSpore` names a depth of light,
+   balanced or deep from the slow value alone (at 0.35 and 0.58). Open
+   Worlds' reader of offered codes uses the layer's rule. So a world that
+   uses `readOfferedSpore` and a page that uses the layer can describe the
+   same visitor differently; one shared description would avoid that.
+4. **The README's example still tracks a held import itself,** as written for
+   2.3, and the tests check that mark. Version 2.4's own `held` could replace
+   it, once a test checks that the two agree in every case.
+5. **The channel is shared by every page on the same address.** The project's
+   sites on GitHub Pages share one, so any page there that uses the layer
+   hears a Forget from another. A tab acts only on its own storage key, and
+   reading storage again is harmless, so nothing goes wrong; but a page with
+   its own key should also pass its own `channelName`.
+6. **The remaining gap is unchanged:** input in the moment before a tab can
+   see a change made in another. The channel doesn't close it: Gemini's test
+   measures a message waiting behind a busy tab's task (about 25 ms behind a
+   25 ms task, in Node), as a `storage` event does. Its effect on the gap in a
+   browser wasn't measured.
+
+## Not checked
+
+- Any browser. The README's example and this version were run only in Node;
+  the reviews of 2.3 ran their example in Chromium.
+- Firefox and Safari, as before.
+- What the rules feel like to a visitor.

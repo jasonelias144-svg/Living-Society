@@ -14,6 +14,7 @@
  * (claude-0108), and added to the repository with version 2.3, 2026-12-23.
  * Gemini's files are not changed.
  */
+import "./node-channel.mjs"; // see that file: lets the test end under Node
 const root = new URL("..", import.meta.url).href;
 const { createSporeStore, encodeSpore, createBaselineState } = await import(root + "src/spore-store.js");
 const { createMycoLinkBus } = await import(root + "src/mycolink-bus.js");

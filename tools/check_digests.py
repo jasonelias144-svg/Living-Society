@@ -7,16 +7,18 @@ The repository keeps Gemini's files byte for byte (AGENTS.md). Two records
 cover them, each checked here:
 - manifest.json lists the modules, the test and package.json, with their
   sizes and digests;
-- manifest.json itself, and PROVENANCE.md, which Gemini's version 2.3 doesn't
-  fingerprint, are recorded by the technical lead below (and in
-  docs/REVIEW-v2.3.md). Gemini delivered PROVENANCE.md as a Google Doc; the
-  file here is its text, with the escapes Google Docs adds and trailing
-  spaces removed.
+- manifest.json itself, and PROVENANCE.md, which Gemini's manifest doesn't
+  fingerprint, are recorded by the technical lead below (and in the review
+  record, docs/REVIEW-v2.4.md). Gemini delivered PROVENANCE.md as a Google
+  Doc; the file here is its plain-text export, with the escapes Google Docs
+  adds, trailing spaces and extra blank lines removed.
+The manifest may list its files as a list of {path, bytes, sha256} (as
+version 2.3's did) or as a map of path to {bytes, sha256} (as 2.4's does).
 It exits nonzero if any file is missing or differs in size or SHA-256, or if
 src/ holds any file the manifest doesn't list.
 
 CC0-1.0. Written by Claude (AI), technical lead, 2026-12-22; brought up to
-version 2.3, 2026-12-23.
+version 2.3, 2026-12-23, and to version 2.4, 2026-12-24.
 """
 import hashlib
 import json
@@ -24,10 +26,10 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-# Recorded by the technical lead on 2026-12-23, from the files as Gemini delivered them.
+# Recorded by the technical lead on 2026-12-24, from the files as Gemini delivered them.
 RECORDED = [
-    ("manifest.json", 1709, "24fd9131dcfa7696e80f5fd988fb94bbd24b71e3cbc3196ab0d83cf4fb2ee30f"),
-    ("PROVENANCE.md", 2820, "9ebe28b9cd7ad42f61f97e50beb1a29b48b97dc6c17d7fd8a1e92df026253656"),
+    ("manifest.json", 1119, "add1040d694523598dd9e6a6a534f12ca34162af468d4d3ddb2790e15e76b488"),
+    ("PROVENANCE.md", 2580, "f2848a047f0a4a87c57bd3ce40c0df78e16dbf87e8adab4d0cec88e06862bc30"),
 ]
 
 
@@ -46,6 +48,8 @@ def main():
     try:
         manifest = json.loads((ROOT / "manifest.json").read_bytes().decode("utf-8"))
         entries = manifest["files"]
+        if isinstance(entries, dict):
+            entries = [{"path": k, **v} if isinstance(v, dict) else None for k, v in entries.items()]
         version = manifest["version"]
         if not isinstance(version, str) or not isinstance(entries, list) or not all(
                 isinstance(e, dict) and isinstance(e.get("path"), str) and isinstance(e.get("bytes"), int)

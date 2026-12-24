@@ -10,11 +10,18 @@
  * They also run the page adapter against a small stand-in for the browser, so
  * that attaching it writes nothing either.
  *
- * Written by Claude (AI), technical lead, 2026-12-22. Gemini's files are not
- * changed.
+ * From version 2.4 they also check what that version newly promises: a
+ * Spore offered to another page is read without keeping or sending anything;
+ * the channel between tabs carries only the word that a Forget happened; a
+ * write the browser refuses leaves the layer off; and a Forget the browser
+ * refuses never lets the forgotten data come back.
+ *
+ * Written by Claude (AI), technical lead, 2026-12-22; version 2.4's checks
+ * added 2026-12-24. Gemini's files are not changed.
  */
+import "./node-channel.mjs"; // see that file: lets the test end under Node
 import assert from "node:assert/strict";
-import { createSporeStore, encodeSpore, decodeSpore, createBaselineState, sanitizeState, DEFAULT_STORAGE_KEY } from "../src/spore-store.js";
+import { createSporeStore, encodeSpore, decodeSpore, createBaselineState, sanitizeState, DEFAULT_STORAGE_KEY, readOfferedSpore } from "../src/spore-store.js";
 import { createMycoLinkBus } from "../src/mycolink-bus.js";
 import { createSocietyEngine } from "../src/organisms.js";
 import { attachLivingSocietyToMidpoint } from "../src/midpoint-adapter.js";
@@ -225,6 +232,208 @@ check("an adapter whose storage throws still loads, off", () => {
   Object.defineProperty(win, "localStorage", { get() { throw new Error("blocked"); } });
   const api = attachLivingSocietyToMidpoint(doc, win);
   assert.equal(api.engine.getState().enabled, false);
+});
+
+// ---- Version 2.4.
+
+// A stand-in for BroadcastChannel that records what is posted, and lets a
+// test deliver a message as another tab would.
+function spyChannel() {
+  const posted = [];
+  const listeners = [];
+  class Spy {
+    constructor(name) { this.name = name; }
+    postMessage(data) { posted.push(JSON.parse(JSON.stringify(data))); }
+    addEventListener(type, fn) { if (type === "message") listeners.push(fn); }
+    removeEventListener() {}
+    close() {}
+  }
+  return { Spy, posted, deliver: (data) => listeners.forEach((fn) => fn({ data })) };
+}
+
+check("readOfferedSpore keeps nothing, sends nothing and never throws", () => {
+  const traps = ["localStorage", "sessionStorage", "indexedDB", "fetch", "XMLHttpRequest", "WebSocket",
+    "BroadcastChannel", "navigator", "document", "window", "setTimeout", "queueMicrotask", "postMessage"];
+  const saved = {};
+  const touched = [];
+  // (Node's fetch adds its own dispatcher symbol when it first loads; that
+  // one is Node's, so it is left out.)
+  const names = () => JSON.stringify(Reflect.ownKeys(globalThis).map(String).filter((k) => !k.startsWith("Symbol(undici.")).sort());
+  const before = names();
+  for (const name of traps) {
+    saved[name] = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, get() { touched.push(name); return undefined; } });
+  }
+  let results;
+  try {
+    const good = encodeSpore(createBaselineState());
+    const inputs = [good, " " + good + " ", "", "   ", "x".repeat(1025), "not a spore", "{\"v\":2}", null, undefined, 5, {}, [],
+      { toString() { throw new Error("hostile"); } }, JSON.stringify({ v: 1, g: [1e400, -0, "x", null, 25, 25, 25, 25, 25] })];
+    results = inputs.map((x) => readOfferedSpore(x));
+    results.push(readOfferedSpore(good));
+  } finally {
+    for (const name of traps) {
+      if (saved[name]) Object.defineProperty(globalThis, name, saved[name]); else delete globalThis[name];
+    }
+  }
+  assert.deepEqual(touched, []);
+  assert.equal(names(), before);
+  for (const r of results) {
+    assert.ok(Object.isFrozen(r));
+    if (r.ok) {
+      assert.deepEqual(Object.keys(r).sort(), ["ok", "signals", "visibility"]);
+      assert.equal(r.visibility, "visitor-only");
+      assert.ok(Object.isFrozen(r.signals) && Object.isFrozen(r.signals.dominantVoices));
+      assert.deepEqual(Object.keys(r.signals).sort(), ["axis", "curiosity", "depth", "dominantVoices", "poleBalance", "tempo"]);
+    } else {
+      assert.deepEqual(Object.keys(r).sort(), ["ok", "reason"]);
+    }
+  }
+  // The same code reads the same before and after other codes: no memory.
+  assert.deepEqual(results[0], results[results.length - 1]);
+});
+
+check("readOfferedSpore and decodeSpore share the 1,024-character limit", () => {
+  const pad = (n) => {
+    const base = JSON.stringify({ v: 1, s: 2, a: 50, u: 0, e: 30, gs: 25, nt: 55, np: 35, g: [25, 25, 25, 25, 25, 25, 25, 25, 25], pad: "" });
+    return base.replace('"pad":""', '"pad":"' + "p".repeat(n - base.length) + '"');
+  };
+  assert.equal(pad(1024).length, 1024);
+  assert.equal(readOfferedSpore(pad(1024)).ok, true);
+  assert.doesNotThrow(() => decodeSpore(pad(1024)));
+  assert.deepEqual(readOfferedSpore(pad(1025)), { ok: false, reason: "invalid-length" });
+  assert.throws(() => decodeSpore(pad(1025)));
+});
+
+check("the channel between tabs carries only the word that a Forget happened, and only when it did", () => {
+  const s = countingStorage();
+  const { doc, win } = fakePage(s);
+  const ch = spyChannel();
+  const api = attachLivingSocietyToMidpoint(doc, win, { BroadcastChannelCtor: ch.Spy });
+  api.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  api.dispatch({ type: "VOICE_INTERACT", voiceIndex: 2, ts: 1000 });
+  api.importSpore(encodeSpore(createBaselineState()), { enable: true });
+  api.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  assert.deepEqual(ch.posted, [], "nothing but a Forget is posted");
+  api.forget();
+  assert.deepEqual(ch.posted, [{ type: "FORGET", storageKey: DEFAULT_STORAGE_KEY }]);
+  // A Forget the browser refuses is not announced.
+  const s2 = countingStorage();
+  s2.removeItem = () => { throw new Error("refused"); };
+  const p2 = fakePage(s2);
+  const ch2 = spyChannel();
+  const api2 = attachLivingSocietyToMidpoint(p2.doc, p2.win, { BroadcastChannelCtor: ch2.Spy });
+  api2.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  api2.forget();
+  assert.deepEqual(ch2.posted, []);
+});
+
+check("a Forget heard from another tab writes nothing, and other messages are ignored", () => {
+  const s = countingStorage();
+  const { doc, win } = fakePage(s);
+  const ch = spyChannel();
+  const api = attachLivingSocietyToMidpoint(doc, win, { BroadcastChannelCtor: ch.Spy });
+  api.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  const writes = s.log.set;
+  s.removeItem(DEFAULT_STORAGE_KEY); // the other tab forgot
+  ch.deliver({ type: "FORGET", storageKey: DEFAULT_STORAGE_KEY });
+  assert.equal(s.log.set, writes, "hearing a Forget writes nothing");
+  assert.equal(api.engine.getState().enabled, false);
+  assert.equal(s.has(DEFAULT_STORAGE_KEY), false);
+  for (const m of [{ type: "FORGET", storageKey: "another key" }, { type: "STATE", state: { enabled: true } }, null, "FORGET"]) ch.deliver(m);
+  assert.equal(s.log.set, writes);
+  assert.equal(s.has(DEFAULT_STORAGE_KEY), false);
+  assert.equal(api.engine.getState().enabled, false);
+});
+
+check("a write the browser refuses leaves the layer off, and says why", () => {
+  const s = countingStorage();
+  s.setItem = () => { const e = new Error("full"); e.name = "QuotaExceededError"; throw e; };
+  const e = engineWith(s);
+  const r = e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  assert.equal(e.getState().enabled, false);
+  assert.equal(r.saved, false);
+  assert.equal(r.reason, "storage-write-refused");
+  assert.equal(e.getStorageStatus().persisted, false);
+  e.dispatch({ type: "VOICE_INTERACT", voiceIndex: 1, ts: 2000 });
+  assert.equal(e.getState().steps, 0, "nothing is learned while it is off");
+});
+
+check("after a Forget the browser refuses, the forgotten data never comes back into use", () => {
+  const s = countingStorage();
+  const e = engineWith(s);
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  for (let i = 0; i < 4; i++) e.dispatch({ type: "VOICE_INTERACT", voiceIndex: 6, ts: 1000 + i * 800 });
+  const kept = JSON.parse(s.getItem(DEFAULT_STORAGE_KEY));
+  assert.ok(kept.steps > 0);
+  const remove = s.removeItem;
+  s.removeItem = () => { throw new Error("refused"); };
+  const r = e.dispatch({ type: "RESET_SOCIETY" });
+  assert.equal(r.cleared, false);
+  assert.equal(r.reason, "forget-refused");
+  assert.equal(e.getState().enabled, false);
+  assert.equal(e.getState().steps, 0, "this tab shows the baseline, not the stored data");
+  let writes = s.log.set;
+  // While the browser still refuses: events, an import without "turn on",
+  // and Turn on itself leave it off and write nothing.
+  for (const type of KINDS) e.dispatch({ type, voiceIndex: 3, axis: 80, ts: 9000 });
+  e.dispatch({ type: "IMPORT_SPORE", raw: encodeSpore(createBaselineState()) });
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  assert.equal(s.log.set, writes);
+  assert.equal(e.getState().enabled, false);
+  assert.equal(e.getStorageStatus().forgetRefused, true);
+  // A pause, as in version 2.3, writes the still-stored data back marked off
+  // (docs/REVIEW-v2.4.md, note 1): it stops other tabs, adds nothing learned.
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  const paused = JSON.parse(s.getItem(DEFAULT_STORAGE_KEY));
+  assert.equal(paused.enabled, false);
+  assert.deepEqual({ ...paused, enabled: true }, kept, "only the switch changes");
+  writes = s.log.set;
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  assert.equal(s.log.set, writes, "Turn on still writes nothing while the browser refuses");
+  // Once the browser allows it, Turn on removes the old data first and starts
+  // from the baseline, not from what was forgotten.
+  s.removeItem = remove;
+  e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  const now = JSON.parse(s.getItem(DEFAULT_STORAGE_KEY));
+  assert.equal(now.enabled, true);
+  assert.equal(now.steps, 0);
+  assert.notDeepEqual(now.myconet.conductance, kept.myconet.conductance);
+  assert.equal(e.getStorageStatus().forgetRefused, false);
+  // The same when the browser allows it straight after the pause, while this
+  // tab still holds the paused data in memory.
+  const s3 = countingStorage();
+  const e3 = engineWith(s3);
+  e3.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  for (let i = 0; i < 4; i++) e3.dispatch({ type: "VOICE_INTERACT", voiceIndex: 6, ts: 1000 + i * 800 });
+  const kept3 = JSON.parse(s3.getItem(DEFAULT_STORAGE_KEY));
+  const remove3 = s3.removeItem;
+  s3.removeItem = () => { throw new Error("refused"); };
+  e3.dispatch({ type: "RESET_SOCIETY" });
+  e3.dispatch({ type: "TOGGLE_SOCIETY", enabled: false });
+  s3.removeItem = remove3;
+  e3.dispatch({ type: "TOGGLE_SOCIETY", enabled: true });
+  const now3 = JSON.parse(s3.getItem(DEFAULT_STORAGE_KEY));
+  assert.equal(now3.enabled, true);
+  assert.equal(now3.steps, 0);
+  assert.notDeepEqual(now3.myconet.conductance, kept3.myconet.conductance);
+  assert.equal(e3.getState().steps, 0);
+});
+
+check("an import while off is held in this tab only, and Turn on adopts it only when asked", () => {
+  const imported = { ...createBaselineState(), axis: 12 };
+  const code = encodeSpore(imported);
+  for (const adopt of [false, true]) {
+    const s = countingStorage();
+    const e = engineWith(s);
+    const r = e.dispatch({ type: "IMPORT_SPORE", raw: code });
+    assert.equal(r.held, true);
+    assert.equal(r.persisted, false);
+    assert.equal(s.log.set, 0);
+    e.dispatch({ type: "TOGGLE_SOCIETY", enabled: true, ...(adopt ? { adoptHeld: true } : {}) });
+    assert.equal(e.getState().axis, adopt ? 12 : createBaselineState().axis, adopt ? "adopted" : "not adopted unless asked");
+    assert.equal(e.getStorageStatus().held, false);
+  }
 });
 
 console.log(`${passed} consent checks passed, ${failed} failed`);
